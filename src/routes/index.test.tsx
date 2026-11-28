@@ -697,8 +697,9 @@ describe("index route", () => {
     expect(document.querySelector("[data-slot=calendar]")).toBeNull();
     expect(await screen.findByRole("button", { name: carsMessages.addCar })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "А001АА77" }));
+    fireEvent.click(screen.getByText("А001АА77"));
     expect(document.querySelector("[data-slot=calendar]")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "А001АА77" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: "А001АА77" })).toBeNull();
+    expect(screen.getByRole("heading", { name: scheduleMessages.titleForCar("А001АА77") })).toBeTruthy();
   });
 });
