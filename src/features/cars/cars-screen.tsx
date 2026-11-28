@@ -226,7 +226,11 @@ export function CarsScreen({
 
           if (!rowsAreButtons) {
             return (
-              <div key={car.id} className={carButtonClassName(selected)} onClick={choose}>
+              <div
+                key={car.id}
+                className={`flex min-h-touch items-center gap-3 text-ink ${selected ? "font-medium" : ""}`}
+                onClick={choose}
+              >
                 {content}
               </div>
             );
