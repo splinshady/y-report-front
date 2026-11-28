@@ -122,11 +122,15 @@ export function CarsScreen({
   canManage,
   selectedId,
   onSelect,
+  onActivate,
+  rowsAreButtons = true,
 }: {
   api: CarsApi;
   canManage: boolean;
   selectedId: string | null;
   onSelect: (carId: string | null) => void;
+  onActivate?: (car: Car | null) => void;
+  rowsAreButtons?: boolean;
 }) {
   const [cars, setCars] = useState<Car[]>([]);
   const [draftPlate, setDraftPlate] = useState("");
@@ -205,18 +209,41 @@ export function CarsScreen({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        {cars.map((car) => (
-          <button
-            key={car.id}
-            type="button"
-            aria-pressed={selectedId === car.id}
-            className={carButtonClassName(selectedId === car.id)}
-            onClick={() => onSelect(car.id)}
-          >
-            {photoUrls[car.id] ? <img src={photoUrls[car.id]} alt="" className="size-12 rounded-card object-cover" /> : null}
-            <span>{car.plate}</span>
-          </button>
-        ))}
+        {cars.map((car) => {
+          const selected = selectedId === car.id;
+          const choose = () => {
+            onSelect(car.id);
+            onActivate?.(car);
+          };
+          const content = (
+            <>
+              {photoUrls[car.id] ? (
+                <img src={photoUrls[car.id]} alt="" className="size-12 rounded-card object-cover" />
+              ) : null}
+              <span>{car.plate}</span>
+            </>
+          );
+
+          if (!rowsAreButtons) {
+            return (
+              <div key={car.id} className={carButtonClassName(selected)} onClick={choose}>
+                {content}
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={car.id}
+              type="button"
+              aria-pressed={selected}
+              className={carButtonClassName(selected)}
+              onClick={choose}
+            >
+              {content}
+            </button>
+          );
+        })}
       </div>
       {canManage ? (
         <form
@@ -263,6 +290,7 @@ export function CarsScreen({
                 onDeleted={(carId) => {
                   setCars((current) => current.filter((item) => item.id !== carId));
                   onSelect(null);
+                  onActivate?.(null);
                 }}
               />
             ))
