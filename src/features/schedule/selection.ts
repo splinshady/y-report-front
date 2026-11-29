@@ -2,11 +2,15 @@ export type Shift = "day" | "night";
 
 export type ShiftStatus = "draft" | "requested" | "approved";
 
-export type Assignment = {
-  shift: Shift;
+export type ShiftSlot = {
   status: ShiftStatus;
   createdByName?: string;
   approvedByName?: string | null;
+};
+
+export type Assignment = {
+  day?: ShiftSlot;
+  night?: ShiftSlot;
 };
 
 export type ScheduleAssignments = Readonly<Record<string, Assignment>>;
@@ -64,6 +68,17 @@ function datesFromEarlier(start: Date, end: Date): Date[] {
   return dates;
 }
 
+function mapAssignment(assignment: Assignment, mapSlot: (slot: ShiftSlot) => ShiftSlot): Assignment {
+  const next: Assignment = {};
+  if (assignment.day) {
+    next.day = mapSlot(assignment.day);
+  }
+  if (assignment.night) {
+    next.night = mapSlot(assignment.night);
+  }
+  return next;
+}
+
 export function fillRange(
   start: Date,
   end: Date,
@@ -79,12 +94,12 @@ export function fillRange(
     }
 
     const key = dateKey(date);
-    const existing = next[key];
+    const existing = next[key]?.[shift];
     if (existing && existing.status !== "draft") {
       continue;
     }
 
-    next[key] = { shift, status: "draft" };
+    next[key] = { ...next[key], [shift]: { status: "draft" } };
   }
 
   return next;
@@ -94,10 +109,9 @@ export function createRequest(current: ScheduleAssignments): ScheduleAssignments
   const next: Record<string, Assignment> = {};
 
   for (const [key, assignment] of Object.entries(current)) {
-    next[key] =
-      assignment.status === "draft"
-        ? { shift: assignment.shift, status: "requested" }
-        : assignment;
+    next[key] = mapAssignment(assignment, (slot) =>
+      slot.status === "draft" ? { ...slot, status: "requested" } : slot,
+    );
   }
 
   return next;
@@ -110,6 +124,20 @@ export type StoredScheduleRequest = {
   days: readonly { date: string; shift: Shift }[];
 };
 
+function draftAssignment(assignment: Assignment): Assignment | undefined {
+  const next: Assignment = {};
+  if (assignment.day?.status === "draft") {
+    next.day = { status: "draft" };
+  }
+  if (assignment.night?.status === "draft") {
+    next.night = { status: "draft" };
+  }
+  if (!next.day && !next.night) {
+    return undefined;
+  }
+  return next;
+}
+
 export function assignmentsFromRequests(
   requests: readonly StoredScheduleRequest[],
   drafts: ScheduleAssignments,
@@ -117,8 +145,9 @@ export function assignmentsFromRequests(
   const next: Record<string, Assignment> = {};
 
   for (const [key, assignment] of Object.entries(drafts)) {
-    if (assignment.status === "draft") {
-      next[key] = { shift: assignment.shift, status: "draft" };
+    const kept = draftAssignment(assignment);
+    if (kept) {
+      next[key] = kept;
     }
   }
 
@@ -128,11 +157,14 @@ export function assignmentsFromRequests(
     }
 
     for (const day of request.days) {
+      const current = next[day.date] ?? {};
       next[day.date] = {
-        shift: day.shift,
-        status: request.status,
-        createdByName: request.createdByName,
-        approvedByName: request.approvedByName,
+        ...current,
+        [day.shift]: {
+          status: request.status,
+          createdByName: request.createdByName,
+          approvedByName: request.approvedByName,
+        },
       };
     }
   }
@@ -144,10 +176,9 @@ export function approveRequest(current: ScheduleAssignments): ScheduleAssignment
   const next: Record<string, Assignment> = {};
 
   for (const [key, assignment] of Object.entries(current)) {
-    next[key] =
-      assignment.status === "requested"
-        ? { shift: assignment.shift, status: "approved" }
-        : assignment;
+    next[key] = mapAssignment(assignment, (slot) =>
+      slot.status === "requested" ? { ...slot, status: "approved" } : slot,
+    );
   }
 
   return next;
