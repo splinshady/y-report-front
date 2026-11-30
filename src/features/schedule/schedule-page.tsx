@@ -1,6 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type DayButtonProps, type Modifiers } from "react-day-picker";
+import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
 import { Calendar } from "../../components/ui/calendar";
 import { PageTitle } from "../../components/ui/type";
 import { type CarsApi } from "../cars/api";
@@ -20,6 +20,11 @@ import {
   type Shift,
   type ShiftStatus,
 } from "./selection";
+
+type PaintedShift = {
+  shift: Shift;
+  status: ShiftStatus;
+};
 
 const shiftModes = [
   { id: "day", label: scheduleMessages.day },
@@ -41,7 +46,7 @@ function quietActionClassName(): string {
   return "inline-flex min-h-touch items-center justify-center rounded-pill border border-border bg-surface px-4 font-sans text-body tracking-body text-ink disabled:opacity-40";
 }
 
-export function assignmentClassName(assignment: Assignment | undefined): string {
+export function assignmentClassName(assignment: PaintedShift | undefined): string {
   if (assignment?.status === "draft" && assignment.shift === "day") {
     return "bg-tile-blue";
   }
@@ -63,8 +68,8 @@ export function assignmentClassName(assignment: Assignment | undefined): string 
   return "bg-transparent";
 }
 
-function assignmentFromModifiers(modifiers: Modifiers): Assignment | undefined {
-  const pairs: Array<[string, Assignment]> = [
+function assignmentFromModifiers(modifiers: Modifiers): PaintedShift | undefined {
+  const pairs: Array<[string, PaintedShift]> = [
     ["draftDay", { shift: "day", status: "draft" }],
     ["draftNight", { shift: "night", status: "draft" }],
     ["requestedDay", { shift: "day", status: "requested" }],
@@ -129,8 +134,74 @@ function requestSummary(days: readonly { date: string; shift: Shift }[]) {
 
 function datesWith(assignments: ScheduleAssignments, status: ShiftStatus, shift: Shift): Date[] {
   return Object.entries(assignments)
-    .filter(([, assignment]) => assignment.status === status && assignment.shift === shift)
+    .filter(([, assignment]) => assignment[shift]?.status === status)
     .map(([key]) => dateFromKey(key));
+}
+
+function calendarModifiers(assignments: ScheduleAssignments, shifts: readonly Shift[]) {
+  const include = (shift: Shift) => shifts.includes(shift);
+  return {
+    draftDay: include("day") ? datesWith(assignments, "draft", "day") : [],
+    draftNight: include("night") ? datesWith(assignments, "draft", "night") : [],
+    requestedDay: include("day") ? datesWith(assignments, "requested", "day") : [],
+    requestedNight: include("night") ? datesWith(assignments, "requested", "night") : [],
+    approvedDay: include("day") ? datesWith(assignments, "approved", "day") : [],
+    approvedNight: include("night") ? datesWith(assignments, "approved", "night") : [],
+  };
+}
+
+function statusFromModifiers(modifiers: Modifiers, shift: Shift): ShiftStatus | undefined {
+  const names =
+    shift === "day"
+      ? (["draftDay", "requestedDay", "approvedDay"] as const)
+      : (["draftNight", "requestedNight", "approvedNight"] as const);
+  const statuses: ShiftStatus[] = ["draft", "requested", "approved"];
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index];
+    if (name && modifiers[name]) {
+      return statuses[index];
+    }
+  }
+  return undefined;
+}
+
+function isSavedShift(status: ShiftStatus | undefined) {
+  return status === "requested" || status === "approved";
+}
+
+function OverviewDay({ day, modifiers, children, className, ...props }: DayProps) {
+  const dayStatus = statusFromModifiers(modifiers, "day");
+  const nightStatus = statusFromModifiers(modifiers, "night");
+  const split = isSavedShift(dayStatus) && isSavedShift(nightStatus);
+  const single = split
+    ? null
+    : dayStatus
+      ? assignmentClassName({ shift: "day", status: dayStatus })
+      : nightStatus
+        ? assignmentClassName({ shift: "night", status: nightStatus })
+        : null;
+
+  return (
+    <td {...props} className={className} data-date={dateKey(day.date)}>
+      <span className="relative flex size-full items-center justify-center">
+        {split && dayStatus && nightStatus ? (
+          <>
+            <span
+              className={`absolute inset-0 ${assignmentClassName({ shift: "day", status: dayStatus })}`}
+              style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
+            />
+            <span
+              className={`absolute inset-0 ${assignmentClassName({ shift: "night", status: nightStatus })}`}
+              style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}
+            />
+          </>
+        ) : single ? (
+          <span className={`absolute inset-0 ${single}`} />
+        ) : null}
+        <span className="relative">{children}</span>
+      </span>
+    </td>
+  );
 }
 
 function visibleAssignments(requests: readonly ScheduleRequest[], drafts: ScheduleAssignments) {
@@ -162,7 +233,10 @@ function assignmentsFromGroups(groups: readonly DraftGroup[]): ScheduleAssignmen
   const drafts: Record<string, Assignment> = {};
   for (const group of groups) {
     for (const [date, groupShift] of Object.entries(group.days)) {
-      drafts[date] = { shift: groupShift, status: "draft" };
+      drafts[date] = {
+        ...drafts[date],
+        [groupShift]: { status: "draft" },
+      };
     }
   }
   return drafts;
@@ -194,13 +268,11 @@ export function SchedulePage({
   today,
   api,
   carsApi,
-  canManageCars,
   canApprove,
 }: {
   today: Date;
   api: ScheduleApi;
   carsApi: CarsApi;
-  canManageCars: boolean;
   canApprove: boolean;
 }) {
   const months = openMonths(today);
@@ -212,15 +284,34 @@ export function SchedulePage({
   const [groups, setGroups] = useState<DraftGroup[]>([]);
   const [saving, setSaving] = useState(false);
   const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
+  const [selectedPlate, setSelectedPlate] = useState<string | null>(null);
   const loadId = useRef(0);
   const drafts = assignmentsFromGroups(groups);
   const assignments = visibleAssignments(serverRequests, drafts);
   const hasDraft = Object.keys(drafts).length > 0;
-  const visibleMonthIndex = months.findIndex(
-    (month) => month.year === visibleMonth.year && month.monthIndex === visibleMonth.monthIndex,
-  );
-  const previousOpenMonth = visibleMonthIndex > 0 ? months[visibleMonthIndex - 1] : null;
-  const nextOpenMonth = visibleMonthIndex >= 0 && visibleMonthIndex < months.length - 1 ? months[visibleMonthIndex + 1] : null;
+  function showAdjacentMonth(offset: number) {
+    const next = new Date(visibleMonth.year, visibleMonth.monthIndex + offset, 1);
+    setVisibleMonth({ year: next.getFullYear(), monthIndex: next.getMonth() });
+  }
+
+  useEffect(() => {
+    if (!selectedCarId) {
+      setSelectedPlate(null);
+      return;
+    }
+
+    let active = true;
+    void carsApi.list().then((cars) => {
+      if (!active) {
+        return;
+      }
+      setSelectedPlate(cars.find((car) => car.id === selectedCarId)?.plate ?? null);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [carsApi, selectedCarId]);
 
   useEffect(() => {
     const id = loadId.current + 1;
@@ -265,7 +356,7 @@ export function SchedulePage({
     }
 
     const key = dateKey(date);
-    const existing = assignments[key];
+    const existing = assignments[key]?.[shift];
     if (existing && existing.status !== "draft") {
       return;
     }
@@ -285,10 +376,13 @@ export function SchedulePage({
       );
       const days: Record<string, Shift> = {};
       for (const rangeDate of orderedDates(dateFromKey(rangeStartKey), date)) {
+        if (!isSelectable(rangeDate, today)) {
+          continue;
+        }
         const rangeKey = dateKey(rangeDate);
-        const assignment = filled[rangeKey];
-        if (assignment?.status === "draft") {
-          days[rangeKey] = assignment.shift;
+        const slot = filled[rangeKey]?.[shift];
+        if (slot?.status === "draft") {
+          days[rangeKey] = shift;
         }
       }
 
@@ -297,8 +391,10 @@ export function SchedulePage({
           const kept = current
             .map((group) => {
               const nextDays = { ...group.days };
-              for (const dayKey of Object.keys(days)) {
-                delete nextDays[dayKey];
+              for (const [dayKey, dayShift] of Object.entries(days)) {
+                if (nextDays[dayKey] === dayShift) {
+                  delete nextDays[dayKey];
+                }
               }
               return { ...group, days: nextDays };
             })
@@ -312,13 +408,13 @@ export function SchedulePage({
     }
 
     setGroups((current) => {
-      const visible = visibleAssignments(serverRequests, assignmentsFromGroups(current))[key];
+      const visible = visibleAssignments(serverRequests, assignmentsFromGroups(current))[key]?.[shift];
       if (visible && visible.status !== "draft") {
         return current;
       }
 
-      const owner = current.find((group) => key in group.days);
-      if (owner?.days[key] === shift) {
+      const owner = current.find((group) => group.days[key] === shift);
+      if (owner) {
         return current
           .map((group) => {
             if (group.id !== owner.id) {
@@ -329,12 +425,6 @@ export function SchedulePage({
             return { ...group, days: nextDays };
           })
           .filter((group) => Object.keys(group.days).length > 0);
-      }
-
-      if (owner) {
-        return current.map((group) =>
-          group.id === owner.id ? { ...group, days: { ...group.days, [key]: shift } } : group,
-        );
       }
 
       return [...current, { id: crypto.randomUUID(), days: { [key]: shift } }];
@@ -422,14 +512,11 @@ export function SchedulePage({
 
   return (
     <section className="font-sans">
-      <PageTitle>{scheduleMessages.title}</PageTitle>
+      <PageTitle>
+        {selectedPlate ? scheduleMessages.titleForCar(selectedPlate) : scheduleMessages.title}
+      </PageTitle>
       <div className="mt-6">
-        <CarsScreen
-          api={carsApi}
-          canManage={canManageCars}
-          selectedId={selectedCarId}
-          onSelect={setSelectedCarId}
-        />
+        <CarsScreen api={carsApi} canManage={false} selectedId={selectedCarId} onSelect={setSelectedCarId} />
       </div>
       {selectedCarId ? (
       <div className="mt-6 flex w-full flex-col gap-8 md:flex-row md:items-start">
@@ -465,12 +552,7 @@ export function SchedulePage({
               type="button"
               className="inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center text-ink disabled:opacity-40"
               aria-label={scheduleMessages.previousMonth}
-              disabled={previousOpenMonth == null}
-              onClick={() => {
-                if (previousOpenMonth) {
-                  setVisibleMonth(previousOpenMonth);
-                }
-              }}
+              onClick={() => showAdjacentMonth(-1)}
             >
               <ChevronLeftIcon aria-hidden="true" className="size-5" />
             </button>
@@ -481,29 +563,20 @@ export function SchedulePage({
               type="button"
               className="inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center text-ink disabled:opacity-40"
               aria-label={scheduleMessages.nextMonth}
-              disabled={nextOpenMonth == null}
-              onClick={() => {
-                if (nextOpenMonth) {
-                  setVisibleMonth(nextOpenMonth);
-                }
-              }}
+              onClick={() => showAdjacentMonth(1)}
             >
               <ChevronRightIcon aria-hidden="true" className="size-5" />
             </button>
           </div>
+          <div className="flex w-full flex-col items-start gap-4 md:flex-row">
           <Calendar
-          className="w-full bg-transparent p-0 shadow-none [--cell-size:var(--spacing-touch)]"
+          className="w-full min-w-0 bg-transparent p-0 shadow-none md:flex-1 [--cell-size:var(--spacing-touch)]"
           showOutsideDays
           hideWeekdays
           weekStartsOn={1}
           month={new Date(visibleMonth.year, visibleMonth.monthIndex, 1)}
           onMonthChange={(month) => {
-            const next = months.find(
-              (item) => item.year === month.getFullYear() && item.monthIndex === month.getMonth(),
-            );
-            if (next) {
-              setVisibleMonth(next);
-            }
+            setVisibleMonth({ year: month.getFullYear(), monthIndex: month.getMonth() });
           }}
           disabled={(date) => !isSelectable(date, today)}
           onDayClick={selectDay}
@@ -516,12 +589,7 @@ export function SchedulePage({
             formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
           }}
           modifiers={{
-            draftDay: datesWith(assignments, "draft", "day"),
-            draftNight: datesWith(assignments, "draft", "night"),
-            requestedDay: datesWith(assignments, "requested", "day"),
-            requestedNight: datesWith(assignments, "requested", "night"),
-            approvedDay: datesWith(assignments, "approved", "day"),
-            approvedNight: datesWith(assignments, "approved", "night"),
+            ...calendarModifiers(assignments, [shift]),
             periodStart: rangeStartKey ? [dateFromKey(rangeStartKey)] : [],
           }}
           classNames={{
@@ -540,10 +608,44 @@ export function SchedulePage({
             MonthCaption: () => <></>,
           }}
         />
+          <div aria-hidden="true" className="pointer-events-none">
+            <Calendar
+              hideNavigation
+              className="w-fit bg-transparent p-0 shadow-none md:max-w-xs [--cell-size:1.75rem]"
+              showOutsideDays
+              hideWeekdays
+              weekStartsOn={1}
+              month={new Date(visibleMonth.year, visibleMonth.monthIndex, 1)}
+              formatters={{
+                formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
+              }}
+              modifiers={calendarModifiers(assignments, ["day", "night"])}
+              classNames={{
+                root: "w-fit",
+                months: "flex w-fit flex-col gap-2",
+                month: "flex w-fit flex-col gap-2",
+                month_grid: "w-fit",
+                week: "mt-1 grid grid-cols-7",
+                day: "relative size-(--cell-size) p-0 text-center",
+                today: "bg-transparent",
+                nav: "hidden",
+                month_caption: "hidden",
+              }}
+              components={{
+                Day: OverviewDay,
+                Nav: () => <></>,
+                MonthCaption: () => <></>,
+              }}
+            />
+          </div>
+          </div>
         </div>
         <ul aria-label={scheduleMessages.requests} className="flex w-full min-w-0 flex-1 flex-col gap-3 md:max-w-sm">
           {serverRequests.map((request) => {
             const summary = requestSummary(request.days);
+            if (!summary || summary.shift !== shift) {
+              return null;
+            }
             return (
             <li key={request.id} className="flex flex-col gap-3 rounded-card bg-surface p-3 font-sans text-ink">
               {summary ? (

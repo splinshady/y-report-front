@@ -556,9 +556,9 @@ describe("index route", () => {
 
     expect(await screen.findByText(ownerMembership.name)).toBeTruthy();
     expect(screen.getByRole("button", { name: settingsMessages.invite })).toBeTruthy();
+    expect(screen.getByRole("button", { name: carsMessages.addCar })).toBeTruthy();
     expect(screen.queryByRole("button", { name: settingsMessages.createPark })).toBeNull();
     expect(screen.queryByRole("textbox", { name: settingsMessages.parkName })).toBeNull();
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
   });
 
   it("работник видит разделы парка и не видит формы настроек", async () => {
@@ -695,10 +695,14 @@ describe("index route", () => {
     expect(await screen.findByRole("heading", { name: scheduleMessages.title })).toBeTruthy();
     expect(screen.getAllByRole("heading", { name: scheduleMessages.title })).toHaveLength(1);
     expect(document.querySelector("[data-slot=calendar]")).toBeNull();
-    expect(await screen.findByRole("button", { name: carsMessages.addCar })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: carsMessages.addCar })).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "А001АА77" }));
     expect(document.querySelector("[data-slot=calendar]")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: scheduleMessages.titleForCar("А001АА77") })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
     expect(screen.getByRole("button", { name: "А001АА77" }).getAttribute("aria-pressed")).toBe("true");
   });
 });

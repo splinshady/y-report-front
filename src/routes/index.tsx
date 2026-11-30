@@ -68,7 +68,6 @@ function ScheduleRoute() {
       today={new Date()}
       api={scheduleApi}
       carsApi={carsApi}
-      canManageCars={owner}
       canApprove={owner}
     />
   );
@@ -188,6 +187,7 @@ function SettingsPage() {
   const router = useRouter();
   const [parkName, setParkName] = useState("");
   const [inviteId, setInviteId] = useState("");
+  const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
 
   async function submitPark() {
     const trimmed = parkName.trim();
@@ -258,6 +258,7 @@ function SettingsPage() {
             </label>
             <Button type="submit">{settingsMessages.invite}</Button>
           </form>
+          <CarsScreen api={carsApi} canManage selectedId={selectedCarId} onSelect={setSelectedCarId} />
         </div>
       ) : null}
     </>
