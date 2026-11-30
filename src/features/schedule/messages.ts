@@ -32,6 +32,7 @@ type ScheduleShift = "day" | "night";
 
 export const scheduleMessages = {
   title: "Расписание",
+  titleForCar: (plate: string) => `Расписание для ${plate}`,
   open: "К расписанию",
   day: "День",
   night: "Ночь",

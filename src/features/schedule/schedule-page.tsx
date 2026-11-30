@@ -165,10 +165,14 @@ function statusFromModifiers(modifiers: Modifiers, shift: Shift): ShiftStatus | 
   return undefined;
 }
 
+function isSavedShift(status: ShiftStatus | undefined) {
+  return status === "requested" || status === "approved";
+}
+
 function OverviewDay({ day, modifiers, children, className, ...props }: DayProps) {
   const dayStatus = statusFromModifiers(modifiers, "day");
   const nightStatus = statusFromModifiers(modifiers, "night");
-  const split = dayStatus === "requested" && nightStatus === "requested";
+  const split = isSavedShift(dayStatus) && isSavedShift(nightStatus);
   const single = split
     ? null
     : dayStatus
@@ -180,10 +184,16 @@ function OverviewDay({ day, modifiers, children, className, ...props }: DayProps
   return (
     <td {...props} className={className} data-date={dateKey(day.date)}>
       <span className="relative flex size-full items-center justify-center">
-        {split ? (
+        {split && dayStatus && nightStatus ? (
           <>
-            <span className="absolute inset-0 bg-tile-sage" style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }} />
-            <span className="absolute inset-0 bg-tile-rose" style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }} />
+            <span
+              className={`absolute inset-0 ${assignmentClassName({ shift: "day", status: dayStatus })}`}
+              style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
+            />
+            <span
+              className={`absolute inset-0 ${assignmentClassName({ shift: "night", status: nightStatus })}`}
+              style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}
+            />
           </>
         ) : single ? (
           <span className={`absolute inset-0 ${single}`} />
@@ -258,13 +268,11 @@ export function SchedulePage({
   today,
   api,
   carsApi,
-  canManageCars,
   canApprove,
 }: {
   today: Date;
   api: ScheduleApi;
   carsApi: CarsApi;
-  canManageCars: boolean;
   canApprove: boolean;
 }) {
   const months = openMonths(today);
@@ -276,6 +284,7 @@ export function SchedulePage({
   const [groups, setGroups] = useState<DraftGroup[]>([]);
   const [saving, setSaving] = useState(false);
   const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
+  const [selectedPlate, setSelectedPlate] = useState<string | null>(null);
   const loadId = useRef(0);
   const drafts = assignmentsFromGroups(groups);
   const assignments = visibleAssignments(serverRequests, drafts);
@@ -284,6 +293,25 @@ export function SchedulePage({
     const next = new Date(visibleMonth.year, visibleMonth.monthIndex + offset, 1);
     setVisibleMonth({ year: next.getFullYear(), monthIndex: next.getMonth() });
   }
+
+  useEffect(() => {
+    if (!selectedCarId) {
+      setSelectedPlate(null);
+      return;
+    }
+
+    let active = true;
+    void carsApi.list().then((cars) => {
+      if (!active) {
+        return;
+      }
+      setSelectedPlate(cars.find((car) => car.id === selectedCarId)?.plate ?? null);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [carsApi, selectedCarId]);
 
   useEffect(() => {
     const id = loadId.current + 1;
@@ -484,14 +512,11 @@ export function SchedulePage({
 
   return (
     <section className="font-sans">
-      <PageTitle>{scheduleMessages.title}</PageTitle>
+      <PageTitle>
+        {selectedPlate ? scheduleMessages.titleForCar(selectedPlate) : scheduleMessages.title}
+      </PageTitle>
       <div className="mt-6">
-        <CarsScreen
-          api={carsApi}
-          canManage={canManageCars}
-          selectedId={selectedCarId}
-          onSelect={setSelectedCarId}
-        />
+        <CarsScreen api={carsApi} canManage={false} selectedId={selectedCarId} onSelect={setSelectedCarId} />
       </div>
       {selectedCarId ? (
       <div className="mt-6 flex w-full flex-col gap-8 md:flex-row md:items-start">

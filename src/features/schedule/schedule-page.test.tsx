@@ -114,7 +114,6 @@ async function renderSchedule(
       api={api}
       carsApi={carsApi}
       canApprove={canApprove}
-      canManageCars={canApprove}
     />,
   );
   await act(async () => {
@@ -193,7 +192,10 @@ describe("SchedulePage", () => {
   it("прошедший день недоступен, сегодня ставит день и повтор снимает", async () => {
     await renderSchedule();
 
-    expect(screen.getByRole("heading", { name: scheduleMessages.title })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: scheduleMessages.titleForCar(defaultPlate) })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: carsMessages.addCar })).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
     expect(document.querySelector("[data-slot=calendar]")).toBeTruthy();
 
     const past = dayButton(new Date(2026, 10, 24));
@@ -606,10 +608,11 @@ describe("SchedulePage", () => {
 
     expect(screen.getAllByRole("heading", { name: scheduleMessages.title })).toHaveLength(1);
     expect(document.querySelector("[data-slot=calendar]")).toBeNull();
-    expect(screen.getByRole("button", { name: carsMessages.addCar })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: carsMessages.addCar })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: firstPlate }));
     await settle();
+    expect(screen.getByRole("heading", { name: scheduleMessages.titleForCar(firstPlate) })).toBeTruthy();
     fireEvent.click(dayButton(today));
     expect(dayButton(today).className).toContain("bg-tile-blue");
 
@@ -634,7 +637,7 @@ describe("SchedulePage", () => {
     expect(dayButton(today).className).toContain("bg-tile-sage");
   });
 
-  it("удаление машины убирает календарь и её заявки", async () => {
+  it("у выбранной машины нет добавления, сохранения и удаления", async () => {
     await renderSchedule(
       createMemoryApi([
         {
@@ -650,13 +653,11 @@ describe("SchedulePage", () => {
       ]),
     );
 
+    expect(screen.getByRole("heading", { name: scheduleMessages.titleForCar(defaultPlate) })).toBeTruthy();
     expect(screen.getByText(scheduleMessages.requestLine(today, "day"))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: carsMessages.deleteCar }));
-    await settle();
-
-    expect(screen.queryByRole("button", { name: defaultPlate })).toBeNull();
-    expect(document.querySelector("[data-slot=calendar]")).toBeNull();
-    expect(screen.queryByText(scheduleMessages.requestLine(today, "day"))).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.addCar })).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
   });
 
   it("второй календарь показывает обе смены и не меняет расписание", async () => {
@@ -719,6 +720,23 @@ describe("SchedulePage", () => {
     expect(dayButton(today).className).toContain("bg-tile-rose");
     expect(dayButton(today).className).not.toContain("bg-tile-sage");
     expect(overviewCell(today).innerHTML).toContain("clip-path");
+
+    const nightToday = screen.getByText(scheduleMessages.requestLine(today, "night")).closest("li");
+    fireEvent.click(within(nightToday as HTMLElement).getByRole("button", { name: scheduleMessages.confirm }));
+    await settle();
+    expect(overviewCell(today).innerHTML).toContain("bg-tile-sage");
+    expect(overviewCell(today).innerHTML).toContain("bg-approved-night");
+    expect(overviewCell(today).innerHTML).toContain("clip-path");
+
+    fireEvent.click(modeButton(scheduleMessages.day));
+    const dayToday = screen.getByText(scheduleMessages.requestLine(today, "day")).closest("li");
+    fireEvent.click(within(dayToday as HTMLElement).getByRole("button", { name: scheduleMessages.confirm }));
+    await settle();
+    expect(overviewCell(today).innerHTML).toContain("bg-approved-day");
+    expect(overviewCell(today).innerHTML).toContain("bg-approved-night");
+    expect(overviewCell(today).innerHTML).toContain("clip-path");
+    expect(overviewCell(today).innerHTML).not.toContain("bg-tile-sage");
+    expect(overviewCell(today).innerHTML).not.toContain("bg-tile-rose");
 
     fireEvent.click(modeButton(scheduleMessages.nextMonth));
     expect(overviewCell(new Date(2026, 11, 1)).innerHTML).not.toContain("clip-path");
