@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
 import { Calendar } from "../../components/ui/calendar";
 import { PageTitle } from "../../components/ui/type";
@@ -150,29 +150,17 @@ function calendarModifiers(assignments: ScheduleAssignments, shifts: readonly Sh
   };
 }
 
-function statusFromModifiers(modifiers: Modifiers, shift: Shift): ShiftStatus | undefined {
-  const names =
-    shift === "day"
-      ? (["draftDay", "requestedDay", "approvedDay"] as const)
-      : (["draftNight", "requestedNight", "approvedNight"] as const);
-  const statuses: ShiftStatus[] = ["draft", "requested", "approved"];
-  for (let index = 0; index < names.length; index += 1) {
-    const name = names[index];
-    if (name && modifiers[name]) {
-      return statuses[index];
-    }
-  }
-  return undefined;
-}
-
 function isSavedShift(status: ShiftStatus | undefined) {
   return status === "requested" || status === "approved";
 }
 
-function OverviewDay({ day, modifiers, children, className, ...props }: DayProps) {
-  const dayStatus = statusFromModifiers(modifiers, "day");
-  const nightStatus = statusFromModifiers(modifiers, "night");
-  const split = isSavedShift(dayStatus) && isSavedShift(nightStatus);
+const overviewAssignments = createContext<ScheduleAssignments>({});
+
+function OverviewDay({ day, children, className, ...props }: DayProps) {
+  const assignment = useContext(overviewAssignments)[day.isoDate];
+  const dayStatus = assignment?.day?.status;
+  const nightStatus = assignment?.night?.status;
+  const split = isSavedShift(dayStatus) && isSavedShift(nightStatus) && dayStatus && nightStatus;
   const single = split
     ? null
     : dayStatus
@@ -182,24 +170,20 @@ function OverviewDay({ day, modifiers, children, className, ...props }: DayProps
         : null;
 
   return (
-    <td {...props} className={className} data-date={dateKey(day.date)}>
-      <span className="relative flex size-full items-center justify-center">
-        {split && dayStatus && nightStatus ? (
-          <>
-            <span
-              className={`absolute inset-0 ${assignmentClassName({ shift: "day", status: dayStatus })}`}
-              style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
-            />
-            <span
-              className={`absolute inset-0 ${assignmentClassName({ shift: "night", status: nightStatus })}`}
-              style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}
-            />
-          </>
-        ) : single ? (
-          <span className={`absolute inset-0 ${single}`} />
-        ) : null}
-        <span className="relative">{children}</span>
-      </span>
+    <td {...props} className={`relative overflow-hidden ${className ?? ""}`}>
+      {split ? (
+        <>
+          <span
+            className={`absolute inset-0 ${assignmentClassName({ shift: "day", status: dayStatus })} [clip-path:polygon(0_0,100%_0,0_100%)]`}
+          />
+          <span
+            className={`absolute inset-0 ${assignmentClassName({ shift: "night", status: nightStatus })} [clip-path:polygon(100%_0,100%_100%,0_100%)]`}
+          />
+        </>
+      ) : single ? (
+        <span className={`absolute inset-0 ${single}`} />
+      ) : null}
+      <span className="relative z-10">{children}</span>
     </td>
   );
 }
@@ -609,6 +593,7 @@ export function SchedulePage({
           }}
         />
           <div aria-hidden="true" className="pointer-events-none">
+            <overviewAssignments.Provider value={assignments}>
             <Calendar
               hideNavigation
               className="w-fit bg-transparent p-0 shadow-none md:max-w-xs [--cell-size:1.75rem]"
@@ -619,14 +604,13 @@ export function SchedulePage({
               formatters={{
                 formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
               }}
-              modifiers={calendarModifiers(assignments, ["day", "night"])}
               classNames={{
                 root: "w-fit",
                 months: "flex w-fit flex-col gap-2",
                 month: "flex w-fit flex-col gap-2",
                 month_grid: "w-fit",
                 week: "mt-1 grid grid-cols-7",
-                day: "relative size-(--cell-size) p-0 text-center",
+                day: "relative size-(--cell-size) overflow-hidden p-0 text-center",
                 today: "bg-transparent",
                 nav: "hidden",
                 month_caption: "hidden",
@@ -637,6 +621,7 @@ export function SchedulePage({
                 MonthCaption: () => <></>,
               }}
             />
+            </overviewAssignments.Provider>
           </div>
           </div>
         </div>
