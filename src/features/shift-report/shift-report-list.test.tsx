@@ -118,9 +118,13 @@ describe("ShiftReportList", () => {
     expect(screen.getByText("Виктор")).toBeTruthy();
     expect(screen.getAllByText(shiftReportMessages.day)).toHaveLength(1);
     expect(screen.getAllByText(shiftReportMessages.night)).toHaveLength(2);
-    expect(screen.getByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 21), "day") })).toBeTruthy();
-    expect(screen.getByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 21), "night") })).toBeTruthy();
-    expect(screen.getByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 20), "night") })).toBeTruthy();
+    const dayLink = screen.getByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 21), "day") });
+    const nightLink = screen.getByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 21), "night") });
+    const onlyNightLink = screen.getByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 20), "night") });
+    expect(dayLink.querySelector("[data-shift-scene='day']")?.className).toContain("bg-shift-day-sky");
+    expect(nightLink.querySelector("[data-shift-scene='night']")?.className).toContain("bg-shift-night-sky");
+    expect(onlyNightLink.querySelector("[data-shift-scene='night']")?.className).toContain("bg-shift-night-sky");
+    expect(dayLink.querySelector("[data-shift-scene='night']")).toBeNull();
     expect(screen.queryByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 20), "day") })).toBeNull();
     expect(
       screen.getByLabelText(shiftReportMessages.dayTotalAria(new Date(2026, 10, 21), 19)),

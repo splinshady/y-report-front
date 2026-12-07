@@ -80,6 +80,24 @@
   --tile-sage: oklch(0.82 0.07 155);
   --approved-day: oklch(0.72 0.09 240);
   --approved-night: oklch(0.62 0.1 300);
+  --shift-day-sky-top: oklch(0.88 0.055 18);
+  --shift-day-sky-bottom: oklch(0.84 0.072 42);
+  --shift-day-mountain: oklch(0.89 0.04 42 / 82%);
+  --shift-day-mountain-front: oklch(0.83 0.055 40 / 78%);
+  --shift-day-cloud: oklch(0.95 0.025 28 / 88%);
+  --shift-day-sun: oklch(0.96 0.055 95);
+  --shift-day-sun-core: oklch(0.99 0.02 98);
+  --shift-day-bird: oklch(0.64 0.09 32);
+  --shift-day-ink: oklch(0.32 0.04 30);
+  --shift-day-ink-soft: oklch(0.46 0.04 32);
+  --shift-night-sky-top: oklch(0.94 0.025 275);
+  --shift-night-sky-bottom: oklch(0.9 0.032 265);
+  --shift-night-mountain: oklch(0.84 0.03 272 / 65%);
+  --shift-night-mountain-front: oklch(0.78 0.035 268 / 60%);
+  --shift-night-moon: oklch(0.99 0.008 95);
+  --shift-night-star: oklch(0.97 0.012 270);
+  --shift-night-ink: oklch(0.32 0.035 270);
+  --shift-night-ink-soft: oklch(0.46 0.03 270);
 }
 
 .dark {
@@ -174,6 +192,20 @@
   --color-tile-sage: var(--tile-sage);
   --color-approved-day: var(--approved-day);
   --color-approved-night: var(--approved-night);
+  --color-shift-day-mountain: var(--shift-day-mountain);
+  --color-shift-day-mountain-front: var(--shift-day-mountain-front);
+  --color-shift-day-cloud: var(--shift-day-cloud);
+  --color-shift-day-sun: var(--shift-day-sun);
+  --color-shift-day-sun-core: var(--shift-day-sun-core);
+  --color-shift-day-bird: var(--shift-day-bird);
+  --color-shift-day-ink: var(--shift-day-ink);
+  --color-shift-day-ink-soft: var(--shift-day-ink-soft);
+  --color-shift-night-mountain: var(--shift-night-mountain);
+  --color-shift-night-mountain-front: var(--shift-night-mountain-front);
+  --color-shift-night-moon: var(--shift-night-moon);
+  --color-shift-night-star: var(--shift-night-star);
+  --color-shift-night-ink: var(--shift-night-ink);
+  --color-shift-night-ink-soft: var(--shift-night-ink-soft);
   --color-canvas: var(--background);
   --color-surface: var(--card);
   --color-ink: var(--foreground);
@@ -291,4 +323,12 @@
 
 @utility scroll-fade-x {
   mask-image: linear-gradient(to right, transparent, black 0.75rem, black calc(100% - 0.75rem), transparent);
+}
+
+@utility bg-shift-day-sky {
+  background-image: linear-gradient(to bottom, var(--shift-day-sky-top), var(--shift-day-sky-bottom));
+}
+
+@utility bg-shift-night-sky {
+  background-image: linear-gradient(to bottom, var(--shift-night-sky-top), var(--shift-night-sky-bottom));
 }

@@ -9,6 +9,7 @@ import { type CarsApi } from "../cars/api";
 import { type ShiftReport, type ShiftReportApi } from "./api";
 import { dayTotal, groupReportsByDate } from "./group-reports";
 import { shiftReportMessages } from "./messages";
+import { ShiftScene } from "./shift-scene";
 
 const createLinkClassName =
   `inline-flex min-h-touch items-center justify-center rounded-md bg-primary px-5 font-sans text-body tracking-body text-primary-foreground ${filledControlClassName}`;
@@ -27,25 +28,25 @@ function ShiftReportCard({
       to={paths.shiftReportView}
       params={{ carId, reportId: report.id }}
       aria-label={shiftReportMessages.openAria(date, report.shift)}
-      className={`flex min-h-16 min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-muted/70 px-2 py-1.5 hover:bg-accent/70 active:bg-accent ${controlClassName}`}
+      className={`group relative isolate flex min-h-20 min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-xl px-2 py-1.5 ${report.shift === "day" ? "text-shift-day-ink" : "text-shift-night-ink"} ${controlClassName}`}
     >
+      <ShiftScene shift={report.shift} />
       <AccountAvatar
         name={report.driver.name}
         image={report.driver.image}
-        size="menu"
+        size="list"
         labelled={false}
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-sans text-sm font-medium tracking-body text-foreground">
+        <p className="truncate font-sans text-sm font-medium tracking-body">
           {report.driver.name}
         </p>
-        <p className="flex items-center gap-1 font-sans text-xs tracking-body text-muted-foreground">
+        <p
+          className={`flex items-center gap-1 font-sans text-xs tracking-body ${report.shift === "day" ? "text-shift-day-ink-soft" : "text-shift-night-ink-soft"}`}
+        >
           {report.shift === "day" ? shiftReportMessages.day : shiftReportMessages.night}
           {report.wash > 0 ? (
-            <DropletsIcon
-              className="size-3.5 shrink-0 text-foreground"
-              aria-label={shiftReportMessages.wash}
-            />
+            <DropletsIcon className="size-3.5 shrink-0" aria-label={shiftReportMessages.wash} />
           ) : null}
         </p>
       </div>
@@ -53,7 +54,7 @@ function ShiftReportCard({
         amount={shiftReportMessages.moneyAmount(report.shiftTotal)}
         currency={shiftReportMessages.currency}
         slot={shiftReportMessages.moneySlot}
-        className="font-sans text-base font-semibold tracking-tight text-foreground"
+        className="font-sans text-base font-semibold tracking-tight"
       />
     </Link>
   );
