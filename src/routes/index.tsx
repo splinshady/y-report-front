@@ -10,9 +10,12 @@ import {
 import { useState } from "react";
 import { AppNav } from "../components/app-nav";
 import { AppShell } from "../components/app-shell";
+import { ThemeSwitch } from "../components/theme-switch";
 import { PageLayout, pageGutterClassName } from "../components/page-layout";
 import { AccountAvatar } from "../components/ui/avatar";
 import { Button } from "../components/ui/button";
+import { FieldLabel } from "../components/ui/field-label";
+import { Input } from "../components/ui/input";
 import { SurfaceCard } from "../components/ui/surface-card";
 import { DisplayTitle, PageTitle, textLinkClassName } from "../components/ui/type";
 import { carsApi } from "../features/cars/api";
@@ -38,9 +41,6 @@ async function hasSession() {
   const { data } = await authClient.getSession();
   return data != null;
 }
-
-const settingsFieldClassName =
-  "min-h-touch rounded-card border border-border bg-surface px-4 font-sans text-body tracking-body text-ink";
 
 function HomePage() {
   const { membership } = indexRoute.useRouteContext();
@@ -112,15 +112,18 @@ function AccountPage() {
   return (
     <SurfaceCard>
       <PageTitle>{accountMessages.title}</PageTitle>
+      <div className="mt-6">
+        <ThemeSwitch />
+      </div>
       <div className="mt-6 flex items-center gap-4">
         <AccountAvatar name={name} image={image} />
         <div>
           {name ? <p>{name}</p> : null}
-          {email ? <p className="text-muted">{email}</p> : null}
+          {email ? <p className="text-muted-foreground">{email}</p> : null}
           {userId ? (
             <p className="mt-4 font-sans text-body tracking-body">
-              <span className="text-muted">{accountMessages.userId}</span>
-              <span className="mt-1 block text-ink">{userId}</span>
+              <span className="text-muted-foreground">{accountMessages.userId}</span>
+              <span className="mt-1 block text-foreground">{userId}</span>
             </p>
           ) : null}
         </div>
@@ -219,6 +222,9 @@ function SettingsPage() {
   return (
     <>
       <PageTitle>{settingsMessages.title}</PageTitle>
+      <div className="mt-6">
+        <ThemeSwitch />
+      </div>
       {membership == null ? (
         <form
           className="mt-6 flex flex-col gap-4"
@@ -227,20 +233,20 @@ function SettingsPage() {
             void submitPark();
           }}
         >
-          <label className="flex flex-col gap-2 font-sans text-body tracking-body text-ink">
-            {settingsMessages.parkName}
-            <input
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="park-name">{settingsMessages.parkName}</FieldLabel>
+            <Input
+              id="park-name"
               value={parkName}
               onChange={(event) => setParkName(event.target.value)}
-              className={settingsFieldClassName}
             />
-          </label>
+          </div>
           <Button type="submit">{settingsMessages.createPark}</Button>
         </form>
       ) : null}
       {membership?.role === "owner" ? (
         <div className="mt-6 flex flex-col gap-4">
-          <p className="font-sans text-body tracking-body text-ink">{membership.name}</p>
+          <p className="font-sans text-body tracking-body text-foreground">{membership.name}</p>
           <form
             className="flex flex-col gap-4"
             onSubmit={(event) => {
@@ -248,14 +254,14 @@ function SettingsPage() {
               void submitInvite();
             }}
           >
-            <label className="flex flex-col gap-2 font-sans text-body tracking-body text-ink">
-              {settingsMessages.userId}
-              <input
+            <div className="grid gap-1.5">
+              <FieldLabel htmlFor="invite-user-id">{settingsMessages.userId}</FieldLabel>
+              <Input
+                id="invite-user-id"
                 value={inviteId}
                 onChange={(event) => setInviteId(event.target.value)}
-                className={settingsFieldClassName}
               />
-            </label>
+            </div>
             <Button type="submit">{settingsMessages.invite}</Button>
           </form>
           <CarsScreen api={carsApi} canManage selectedId={selectedCarId} onSelect={setSelectedCarId} />
@@ -290,7 +296,7 @@ const navLayoutRoute = createRoute({
   component: function NavLayout() {
     const { membership } = navLayoutRoute.useRouteContext();
     return (
-      <div style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <AppNav hasTaxiPark={membership != null} />
         <PageLayout>
           <Outlet />

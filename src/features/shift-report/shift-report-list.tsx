@@ -1,15 +1,16 @@
 import { Link } from "@tanstack/react-router";
+import { DropletsIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AccountAvatar } from "../../components/ui/avatar";
+import { Button } from "../../components/ui/button";
+import { filledControlClassName } from "../../lib/interactive";
 import { paths } from "../../routes/paths";
 import { type CarsApi } from "../cars/api";
 import { type ShiftReport, type ShiftReportApi } from "./api";
 import { shiftReportMessages } from "./messages";
 
 const createLinkClassName =
-  "inline-flex min-h-touch items-center justify-center rounded-pill bg-link px-5 font-sans text-body tracking-body text-white";
-
-const reportLinkClassName =
-  "flex min-h-touch items-center font-sans text-body tracking-body text-ink";
+  `inline-flex min-h-touch items-center justify-center rounded-md bg-primary px-5 font-sans text-body tracking-body text-primary-foreground ${filledControlClassName}`;
 
 function calendarDate(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -68,11 +69,11 @@ export function ShiftReportList({
 
   return (
     <div className="flex flex-col gap-4">
-      {plate ? <p className="font-sans text-body tracking-body text-ink">{plate}</p> : null}
+      {plate ? <p className="font-sans text-body tracking-body text-foreground">{plate}</p> : null}
       <Link to={paths.shiftReportCreate} params={{ carId }} className={createLinkClassName}>
         {shiftReportMessages.create}
       </Link>
-      <div className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-3">
         {reports.map((report) => {
           const date = calendarDate(report.date);
           if (!date) {
@@ -80,17 +81,46 @@ export function ShiftReportList({
           }
 
           return (
-            <Link
+            <li
               key={report.id}
-              to={paths.shiftReportView}
-              params={{ carId, reportId: report.id }}
-              className={reportLinkClassName}
+              className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm"
             >
-              {shiftReportMessages.summary(date, report.shift)}
-            </Link>
+              <AccountAvatar
+                name={report.driver.name}
+                image={report.driver.image}
+                size="list"
+                labelled={false}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-sans text-body font-medium tracking-body text-foreground">
+                  {report.driver.name}
+                </p>
+                <p className="flex items-center gap-1.5 font-sans text-sm tracking-body text-muted-foreground">
+                  {report.shift === "day" ? shiftReportMessages.day : shiftReportMessages.night}
+                  {report.wash > 0 ? (
+                    <DropletsIcon
+                      className="size-4 shrink-0 text-foreground"
+                      aria-label={shiftReportMessages.wash}
+                    />
+                  ) : null}
+                </p>
+              </div>
+              <p className="shrink-0 font-sans text-body font-medium tabular-nums tracking-body text-foreground">
+                {shiftReportMessages.shiftTotalPreview(report.shiftTotal)}
+              </p>
+              <Button asChild>
+                <Link
+                  to={paths.shiftReportView}
+                  params={{ carId, reportId: report.id }}
+                  aria-label={shiftReportMessages.openAria(date, report.shift)}
+                >
+                  {shiftReportMessages.open}
+                </Link>
+              </Button>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

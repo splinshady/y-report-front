@@ -1,72 +1,171 @@
 @import "tailwindcss";
 
-@theme {
-  /* 640, 768, 1024, 1280, 1536 */
+@custom-variant dark (&:is(.dark *));
+
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --tile-rose: oklch(0.86 0.08 350);
+  --tile-blue: oklch(0.86 0.07 240);
+  --tile-lilac: oklch(0.82 0.07 300);
+  --tile-sage: oklch(0.82 0.07 155);
+  --approved-day: oklch(0.72 0.09 240);
+  --approved-night: oklch(0.62 0.1 300);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+  --tile-rose: oklch(0.42 0.1 350);
+  --tile-blue: oklch(0.4 0.08 240);
+  --tile-lilac: oklch(0.4 0.08 300);
+  --tile-sage: oklch(0.4 0.08 155);
+  --approved-day: oklch(0.45 0.1 240);
+  --approved-night: oklch(0.42 0.1 300);
+}
+
+@theme inline {
   --breakpoint-sm: 40rem;
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
   --breakpoint-xl: 80rem;
   --breakpoint-2xl: 96rem;
-
-  /* 16, 24, 32, 40, 48 */
   --spacing-gutter: 1rem;
   --spacing-gutter-sm: 1.5rem;
   --spacing-gutter-md: 2rem;
   --spacing-gutter-lg: 2.5rem;
   --spacing-gutter-xl: 3rem;
   --spacing-touch: 2.75rem;
-
-  --font-sans:
-    "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-display:
-    "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial,
-    sans-serif;
-
-  --color-canvas: #f5f5f7;
-  --color-surface: #ffffff;
-  --color-ink: #1d1d1f;
-  --color-muted: #6e6e73;
-  --color-link: #0066cc;
-  --color-accent: #810831;
-  --color-danger: #d70015;
-  --color-tile-rose: #ffc1db;
-  --color-tile-blue: #add8ff;
-  --color-tile-lilac: #c4b8eb;
-  --color-tile-sage: #9bceaa;
-  --color-approved-day: #6aa6e0;
-  --color-approved-night: #8b78d6;
-  --color-background: #f5f5f7;
-  --color-foreground: #1d1d1f;
-  --color-primary: #0066cc;
-  --color-primary-foreground: #ffffff;
-  --color-secondary: #ffffff;
-  --color-secondary-foreground: #1d1d1f;
-  --color-muted-foreground: #6e6e73;
-  --color-accent-foreground: #ffffff;
-  --color-popover: #ffffff;
-  --color-border: #d2d2d7;
-  --color-input: #d2d2d7;
-  --color-ring: #0066cc;
-
-  --text-display: clamp(2.5rem, 7vw, 5rem);
-  --text-display--line-height: 1.05;
-  --text-title: 1.75rem;
-  --text-title--line-height: 1.14;
-  --text-body: 1.0625rem;
-  --text-body--line-height: 1.47;
-
-  --tracking-display: -0.015em;
-  --tracking-title: 0.007em;
-  --tracking-body: -0.022em;
-
-  --radius-card: 1.75rem;
-  --radius-pill: 999px;
-
-  --background-image-hero: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-accent) 12%, white) 0%,
-    var(--color-canvas) 22rem
-  );
+  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+  --font-display: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-tile-rose: var(--tile-rose);
+  --color-tile-blue: var(--tile-blue);
+  --color-tile-lilac: var(--tile-lilac);
+  --color-tile-sage: var(--tile-sage);
+  --color-approved-day: var(--approved-day);
+  --color-approved-night: var(--approved-night);
+  --color-canvas: var(--background);
+  --color-surface: var(--card);
+  --color-ink: var(--foreground);
+  --color-link: var(--primary);
+  --color-danger: var(--destructive);
+  --text-display: clamp(2rem, 6vw, 3rem);
+  --text-display--line-height: 1.1;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.2;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --tracking-display: -0.02em;
+  --tracking-title: -0.01em;
+  --tracking-body: 0;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-card: var(--radius-xl);
+  --radius-pill: var(--radius-md);
 }
 
 @utility page-gutter {
@@ -95,10 +194,41 @@
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
   html {
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
-    color-scheme: light;
-    -webkit-font-smoothing: antialiased;
+    @apply bg-background text-foreground antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+
+  button:not(:disabled),
+  a[href],
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type="file"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button[data-period][data-period-state="hover"] {
+      filter: brightness(0.9);
+    }
+  }
+
+  button[data-period][data-period-state="press"] {
+    filter: brightness(0.75);
   }
 }

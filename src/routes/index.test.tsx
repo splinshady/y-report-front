@@ -17,6 +17,7 @@ import { reportsMessages } from "../messages/reports";
 import { settingsMessages } from "../messages/settings";
 import { signInMessages } from "../messages/sign-in";
 import { signUpMessages } from "../messages/sign-up";
+import { themeMessages } from "../messages/theme";
 import { routeTree } from "./index";
 import { paths } from "./paths";
 
@@ -68,6 +69,7 @@ const { signInSocial, sessionState, clientOptions, taxiParkState, carsState, rep
         cashStart: number;
         cashEnd: number;
         shiftTotal: number;
+        driver: { name: string; image: string | null };
       }[],
     },
   };
@@ -114,6 +116,10 @@ vi.mock("../features/shift-report/api", async (importOriginal) => {
           cashStart: input.cashStart,
           cashEnd: input.cashEnd,
           shiftTotal: input.shiftTotal,
+          driver: {
+            name: sessionState.current?.user.name ?? "",
+            image: sessionState.current?.user.image ?? null,
+          },
         };
         reportsState.current = [...reportsState.current, report];
         return report;
@@ -242,7 +248,7 @@ async function expectNavigation(
   const currentLinks = links.filter((link) => link.getAttribute("aria-current") === "page");
   expect(currentLinks).toHaveLength(1);
   expect(currentLinks[0]?.textContent).toBe(currentLabel);
-  expect(currentLinks[0]?.className).toContain("text-ink");
+  expect(currentLinks[0]?.className).toContain("text-foreground");
   expect(currentLinks[0]?.className).toContain("font-medium");
 
   for (const link of links) {
@@ -253,14 +259,14 @@ async function expectNavigation(
     if (link === currentLinks[0]) {
       continue;
     }
-    expect(link.className).toContain("text-muted");
+    expect(link.className).toContain("text-muted-foreground");
     expect(link.className).not.toContain("font-medium");
     expect(link.className).not.toBe(currentLinks[0]?.className);
   }
 
   const navigation = screen.getByRole("navigation", { name: navigationMessages.menu });
   expect(navigation.className).toContain("flex-nowrap");
-  expect(navigation.className).toContain("bg-canvas");
+  expect(navigation.className).toContain("bg-background");
   expect(navigation.className).toContain("font-sans");
   expect(navigation.className).toContain("text-xs");
   expect(navigation.className).toContain(pageGutterClassName);
@@ -307,6 +313,21 @@ describe("index route", () => {
       await expectNavigation(screenCase.current);
       cleanup();
     }
+  });
+
+  it("переключатель темы есть в меню, настройках и аккаунте", async () => {
+    sessionState.current = sessionUser;
+
+    await renderPath(paths.home);
+    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
+
+    cleanup();
+    await renderPath(paths.settings);
+    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThanOrEqual(2);
+
+    cleanup();
+    await renderPath(paths.account);
+    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThanOrEqual(2);
   });
 
   it("аватар справа в меню ведёт в аккаунт", async () => {
@@ -372,7 +393,7 @@ describe("index route", () => {
     const signInMain = signInButton.closest("main");
     expect(signInMain?.className).toContain(pageGutterClassName);
     expect(signInMain?.parentElement?.className).toBe(appShellClassName);
-    expect(signInButton.className).toContain("bg-link");
+    expect(signInButton.className).toContain("bg-primary");
     expectNoNavigation();
 
     const createId = await screen.findByRole("link", { name: signInMessages.createId });
@@ -611,6 +632,7 @@ describe("index route", () => {
         cashStart: 9,
         cashEnd: 10,
         shiftTotal: 11,
+        driver: { name: "Мария Соколова", image: null },
       },
     ];
 
@@ -625,7 +647,7 @@ describe("index route", () => {
 
       expect(reports.state.location.pathname).toBe(paths.carReports.replace("$carId", "car-2"));
       expect(await screen.findByText("В002ВВ77")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: shiftReportMessages.day })).toBeNull();
+      expect(screen.queryByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` })).toBeNull();
       expect(document.querySelector('input[type="file"]')).toBeNull();
       expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
       expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
@@ -633,16 +655,20 @@ describe("index route", () => {
       fireEvent.click(screen.getByRole("link", { name: shiftReportMessages.create }));
       await reports.load();
       expect(reports.state.location.pathname).toBe(paths.shiftReportCreate.replace("$carId", "car-2"));
-      expect(screen.getByRole("button", { name: shiftReportMessages.day })).toBeTruthy();
+      expect(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` })).toBeTruthy();
       expect(screen.getByRole("button", { name: shiftReportMessages.create })).toBeTruthy();
 
       fireEvent.click(screen.getByRole("link", { name: navigationMessages.reports }));
       await reports.load();
       fireEvent.click(await screen.findByRole("button", { name: "В002ВВ77" }));
       await reports.load();
+      expect(await screen.findByText("Мария Соколова")).toBeTruthy();
+      expect(screen.getByText(shiftReportMessages.day)).toBeTruthy();
+      expect(screen.getByLabelText(shiftReportMessages.wash)).toBeTruthy();
+      expect(screen.getByText(shiftReportMessages.shiftTotalPreview(11))).toBeTruthy();
       fireEvent.click(
         await screen.findByRole("link", {
-          name: shiftReportMessages.summary(new Date(2026, 10, 25), "day"),
+          name: shiftReportMessages.openAria(new Date(2026, 10, 25), "day"),
         }),
       );
       await reports.load();

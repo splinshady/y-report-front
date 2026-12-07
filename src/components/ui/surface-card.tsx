@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../../lib/utils";
 
 export function SurfaceCard({
   children,
@@ -8,7 +9,12 @@ export function SurfaceCard({
   className?: string;
 }) {
   return (
-    <section className={`rounded-card bg-surface px-8 py-10 text-ink ${className}`}>
+    <section
+      className={cn(
+        "rounded-xl border border-border bg-card px-6 py-8 text-card-foreground shadow-sm",
+        className,
+      )}
+    >
       {children}
     </section>
   );

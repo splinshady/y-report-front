@@ -13,6 +13,7 @@ export function initialsFromName(name: string) {
 const avatarSizeClassName = {
   account: "size-16 text-title",
   menu: "size-8 text-xs",
+  list: "size-10 text-sm",
 } as const;
 
 export function AccountAvatar({
@@ -32,7 +33,7 @@ export function AccountAvatar({
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-pill bg-tile-lilac font-display font-semibold text-ink ${avatarSizeClassName[size]}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted font-sans font-semibold text-foreground ${avatarSizeClassName[size]}`}
     >
       {showImage ? (
         <img

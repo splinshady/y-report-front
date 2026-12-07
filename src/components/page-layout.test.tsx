@@ -14,6 +14,9 @@ describe("PageLayout", () => {
 
     expect(layout?.className).toContain("mx-auto");
     expect(layout?.className).toContain("max-w-screen-xl");
+    expect(layout?.className).toContain("flex-1");
+    expect(layout?.className).toContain("min-h-0");
+    expect(layout?.className).toContain("overflow-y-auto");
     expect(layout?.className).toContain(pageGutterClassName);
   });
 });

@@ -18,6 +18,7 @@ const savedReport = {
   cashStart: 50,
   cashEnd: 70,
   shiftTotal: 7,
+  driver: { name: "Анна", image: null },
 };
 
 afterEach(() => {

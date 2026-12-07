@@ -22,6 +22,10 @@ export const shiftReportSchema = z.object({
   cashStart: z.number(),
   cashEnd: z.number(),
   shiftTotal: z.number(),
+  driver: z.object({
+    name: z.string(),
+    image: z.string().nullable(),
+  }),
 });
 
 export type ShiftReport = z.infer<typeof shiftReportSchema>;

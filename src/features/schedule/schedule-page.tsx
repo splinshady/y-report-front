@@ -1,10 +1,12 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
 import { Calendar } from "../../components/ui/calendar";
 import { PageTitle } from "../../components/ui/type";
 import { type CarsApi } from "../cars/api";
 import { CarsScreen } from "../cars/cars-screen";
+import { ShiftSwitch } from "../../components/shift-switch";
+import { filledControlClassName, quietControlClassName } from "../../lib/interactive";
 import { type ScheduleApi, type ScheduleRequest } from "./api";
 import { scheduleMessages } from "./messages";
 import {
@@ -26,24 +28,20 @@ type PaintedShift = {
   status: ShiftStatus;
 };
 
-const shiftModes = [
-  { id: "day", label: scheduleMessages.day },
-  { id: "night", label: scheduleMessages.night },
-] as const;
-
 function modeClassName(pressed: boolean): string {
   return [
-    "inline-flex min-h-touch items-center justify-center border-0 bg-transparent px-3 font-sans text-body tracking-body",
-    pressed ? "font-medium text-ink" : "text-muted",
+    "inline-flex min-h-touch items-center justify-center rounded-md border-0 px-3 font-sans text-body tracking-body",
+    quietControlClassName,
+    pressed ? "bg-secondary font-medium text-foreground" : "bg-transparent text-muted-foreground",
   ].join(" ");
 }
 
 function actionClassName(): string {
-  return "inline-flex min-h-touch items-center justify-center rounded-pill bg-accent px-4 font-sans text-body tracking-body text-white disabled:opacity-40";
+  return `inline-flex min-h-touch items-center justify-center rounded-md bg-primary px-4 font-sans text-body tracking-body text-primary-foreground ${filledControlClassName}`;
 }
 
 function quietActionClassName(): string {
-  return "inline-flex min-h-touch items-center justify-center rounded-pill border border-border bg-surface px-4 font-sans text-body tracking-body text-ink disabled:opacity-40";
+  return `inline-flex min-h-touch items-center justify-center rounded-md border border-input bg-background px-4 font-sans text-body tracking-body text-foreground ${quietControlClassName}`;
 }
 
 export function assignmentClassName(assignment: PaintedShift | undefined): string {
@@ -87,15 +85,68 @@ function assignmentFromModifiers(modifiers: Modifiers): PaintedShift | undefined
   return undefined;
 }
 
+type PeriodHighlight = {
+  periodIdByDate: Record<string, string>;
+  datesByPeriod: Record<string, string[]>;
+};
+
+const periodHighlight = createContext<PeriodHighlight | null>(null);
+
+function setPeriodState(id: string | null, state: "hover" | "press" | null) {
+  for (const node of document.querySelectorAll<HTMLElement>("[data-period]")) {
+    const match = id != null && node.getAttribute("data-period") === id;
+    if (match && state) {
+      node.setAttribute("data-period-state", state);
+    } else {
+      node.removeAttribute("data-period-state");
+    }
+  }
+}
+
+function periodShapeClass(dates: readonly string[], key: string): string {
+  const index = dates.indexOf(key);
+  if (index < 0) {
+    return "rounded-xl";
+  }
+
+  const date = dateFromKey(key);
+  const weekDay = (date.getDay() + 6) % 7;
+  const previous = dateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1));
+  const next = dateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1));
+  const joinLeft = dates[index - 1] === previous && weekDay !== 0;
+  const joinRight = dates[index + 1] === next && weekDay !== 6;
+  if (joinLeft && joinRight) {
+    return "z-0 -ml-px rounded-none";
+  }
+  if (joinLeft) {
+    return "z-0 -ml-px rounded-l-none rounded-r-xl";
+  }
+  if (joinRight) {
+    return "z-0 rounded-l-xl rounded-r-none";
+  }
+  return "rounded-xl";
+}
+
 function ScheduleDayButton({ day, modifiers, ...props }: DayButtonProps) {
+  const highlight = useContext(periodHighlight);
+  const key = dateKey(day.date);
+  const periodId = highlight?.periodIdByDate[key];
+  const periodDates = periodId ? highlight?.datesByPeriod[periodId] : undefined;
   const classes = [
     "flex min-h-touch w-full min-w-0 items-center justify-center border-0 p-0 font-sans",
-    props.disabled ? "text-muted" : "text-ink",
+    periodDates ? periodShapeClass(periodDates, key) : "rounded-lg",
+    "cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] transition-[filter,transform] duration-150 ease-out motion-reduce:transition-none",
+    "focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+    props.disabled
+      ? "cursor-not-allowed text-muted-foreground"
+      : periodId
+        ? "text-foreground"
+        : "text-foreground hover:brightness-[0.96] active:scale-[0.96] active:brightness-90 motion-reduce:active:scale-100",
     assignmentClassName(assignmentFromModifiers(modifiers)),
   ];
 
   if (modifiers.periodStart) {
-    classes.push("ring-2", "ring-inset", "ring-ink");
+    classes.push("ring-2", "ring-inset", "ring-foreground");
   }
 
   return (
@@ -103,11 +154,44 @@ function ScheduleDayButton({ day, modifiers, ...props }: DayButtonProps) {
       {...props}
       aria-label={scheduleMessages.dayLabel(day.date)}
       aria-pressed={modifiers.periodStart ? true : undefined}
+      data-period={periodId}
       className={classes.join(" ")}
+      onPointerEnter={(event) => {
+        props.onPointerEnter?.(event);
+        if (periodId) {
+          setPeriodState(periodId, "hover");
+        }
+      }}
+      onPointerLeave={(event) => {
+        props.onPointerLeave?.(event);
+        if (periodId) {
+          setPeriodState(null, null);
+        }
+      }}
+      onPointerDown={(event) => {
+        props.onPointerDown?.(event);
+        if (periodId) {
+          setPeriodState(periodId, "press");
+        }
+      }}
+      onPointerUp={(event) => {
+        props.onPointerUp?.(event);
+        if (periodId) {
+          setPeriodState(periodId, "hover");
+        }
+      }}
     >
       {day.date.getDate()}
     </button>
   );
+}
+
+function requestIdAt(requests: readonly ScheduleRequest[], date: string, shift: Shift): string | undefined {
+  return requests.find(
+    (request) =>
+      request.status !== "rejected" &&
+      request.days.some((day) => day.date === date && day.shift === shift),
+  )?.id;
 }
 
 function requestSummary(days: readonly { date: string; shift: Shift }[]) {
@@ -213,6 +297,50 @@ type DraftGroup = {
   days: Record<string, Shift>;
 };
 
+function periodsForShift(
+  groups: readonly DraftGroup[],
+  requests: readonly ScheduleRequest[],
+  shift: Shift,
+): { periodIdByDate: Record<string, string>; datesByPeriod: Record<string, string[]> } {
+  const periodIdByDate: Record<string, string> = {};
+  const datesByPeriod: Record<string, string[]> = {};
+
+  for (const group of groups) {
+    const dates = Object.entries(group.days)
+      .filter(([, groupShift]) => groupShift === shift)
+      .map(([date]) => date)
+      .sort();
+    if (dates.length < 2) {
+      continue;
+    }
+    datesByPeriod[group.id] = dates;
+    for (const date of dates) {
+      periodIdByDate[date] = group.id;
+    }
+  }
+
+  for (const request of requests) {
+    if (request.status === "rejected") {
+      continue;
+    }
+    const dates = request.days
+      .filter((day) => day.shift === shift)
+      .map((day) => day.date)
+      .sort();
+    if (dates.length < 2) {
+      continue;
+    }
+    datesByPeriod[request.id] = dates;
+    for (const date of dates) {
+      if (!periodIdByDate[date]) {
+        periodIdByDate[date] = request.id;
+      }
+    }
+  }
+
+  return { periodIdByDate, datesByPeriod };
+}
+
 function assignmentsFromGroups(groups: readonly DraftGroup[]): ScheduleAssignments {
   const drafts: Record<string, Assignment> = {};
   for (const group of groups) {
@@ -269,9 +397,16 @@ export function SchedulePage({
   const [saving, setSaving] = useState(false);
   const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
   const [selectedPlate, setSelectedPlate] = useState<string | null>(null);
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const loadId = useRef(0);
+  const requestItems = useRef<Record<string, HTMLLIElement | null>>({});
   const drafts = assignmentsFromGroups(groups);
   const assignments = visibleAssignments(serverRequests, drafts);
+  const periods = useMemo(
+    () => periodsForShift(groups, serverRequests, shift),
+    [groups, serverRequests, shift],
+  );
+  const periodValue = useMemo((): PeriodHighlight => periods, [periods]);
   const hasDraft = Object.keys(drafts).length > 0;
   function showAdjacentMonth(offset: number) {
     const next = new Date(visibleMonth.year, visibleMonth.monthIndex + offset, 1);
@@ -304,6 +439,7 @@ export function SchedulePage({
     setGroups([]);
     setRangeStartKey(null);
     setPeriod(false);
+    setSelectedRequestId(null);
 
     if (!selectedCarId) {
       return;
@@ -324,6 +460,16 @@ export function SchedulePage({
     };
   }, [api, selectedCarId]);
 
+  useEffect(() => {
+    if (!selectedRequestId) {
+      return;
+    }
+    const item = requestItems.current[selectedRequestId];
+    if (item && typeof item.scrollIntoView === "function") {
+      item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selectedRequestId]);
+
   function togglePeriod() {
     if (period) {
       setRangeStartKey(null);
@@ -341,6 +487,8 @@ export function SchedulePage({
 
     const key = dateKey(date);
     const existing = assignments[key]?.[shift];
+    const requestId = requestIdAt(serverRequests, key, shift);
+    setSelectedRequestId(requestId ?? null);
     if (existing && existing.status !== "draft") {
       return;
     }
@@ -399,6 +547,9 @@ export function SchedulePage({
 
       const owner = current.find((group) => group.days[key] === shift);
       if (owner) {
+        if (Object.keys(owner.days).length > 1) {
+          return current.filter((group) => group.id !== owner.id);
+        }
         return current
           .map((group) => {
             if (group.id !== owner.id) {
@@ -495,28 +646,23 @@ export function SchedulePage({
   }
 
   return (
-    <section className="font-sans">
+    <section className="flex min-h-0 flex-1 flex-col font-sans">
       <PageTitle>
         {selectedPlate ? scheduleMessages.titleForCar(selectedPlate) : scheduleMessages.title}
       </PageTitle>
-      <div className="mt-6">
+      <div className="mt-6 shrink-0">
         <CarsScreen api={carsApi} canManage={false} selectedId={selectedCarId} onSelect={setSelectedCarId} />
       </div>
       {selectedCarId ? (
-      <div className="mt-6 flex w-full flex-col gap-8 md:flex-row md:items-start">
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap gap-1">
-            {shiftModes.map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                aria-pressed={shift === mode.id}
-                className={modeClassName(shift === mode.id)}
-                onClick={() => setShift(mode.id)}
-              >
-                {mode.label}
-              </button>
-            ))}
+      <div className="mt-6 flex min-h-0 w-full flex-1 flex-col gap-8 overflow-y-auto md:flex-row md:items-stretch md:overflow-hidden">
+        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 md:overflow-y-auto">
+          <div className="flex flex-wrap items-center gap-3">
+            <ShiftSwitch
+              value={shift}
+              onChange={setShift}
+              dayLabel={scheduleMessages.day}
+              nightLabel={scheduleMessages.night}
+            />
             <button type="button" aria-pressed={period} className={modeClassName(period)} onClick={togglePeriod}>
               {scheduleMessages.period}
             </button>
@@ -534,18 +680,18 @@ export function SchedulePage({
           <div className="flex w-full items-center gap-2">
             <button
               type="button"
-              className="inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center text-ink disabled:opacity-40"
+              className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
               aria-label={scheduleMessages.previousMonth}
               onClick={() => showAdjacentMonth(-1)}
             >
               <ChevronLeftIcon aria-hidden="true" className="size-5" />
             </button>
-            <p className="min-w-0 flex-1 text-center font-medium text-ink">
+            <p className="min-w-0 flex-1 text-center font-medium text-foreground">
               {scheduleMessages.monthLabel(visibleMonth.year, visibleMonth.monthIndex)}
             </p>
             <button
               type="button"
-              className="inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center text-ink disabled:opacity-40"
+              className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
               aria-label={scheduleMessages.nextMonth}
               onClick={() => showAdjacentMonth(1)}
             >
@@ -553,6 +699,7 @@ export function SchedulePage({
             </button>
           </div>
           <div className="flex w-full flex-col items-start gap-4 md:flex-row">
+          <periodHighlight.Provider value={periodValue}>
           <Calendar
           className="w-full min-w-0 bg-transparent p-0 shadow-none md:flex-1 [--cell-size:var(--spacing-touch)]"
           showOutsideDays
@@ -581,8 +728,8 @@ export function SchedulePage({
             months: "flex w-full flex-col gap-2",
             month: "flex w-full flex-col gap-2",
             month_grid: "w-full",
-            week: "mt-1 grid w-full grid-cols-7",
-            day: "min-w-0 w-full p-0 text-center",
+            week: "mt-1 grid w-full grid-cols-7 gap-0",
+            day: "min-w-0 w-full p-0 text-center [&_button]:h-full [&_button]:w-full",
             nav: "hidden",
             month_caption: "hidden",
           }}
@@ -592,6 +739,7 @@ export function SchedulePage({
             MonthCaption: () => <></>,
           }}
         />
+          </periodHighlight.Provider>
           <div aria-hidden="true" className="pointer-events-none">
             <overviewAssignments.Provider value={assignments}>
             <Calendar
@@ -625,19 +773,30 @@ export function SchedulePage({
           </div>
           </div>
         </div>
-        <ul aria-label={scheduleMessages.requests} className="flex w-full min-w-0 flex-1 flex-col gap-3 md:max-w-sm">
+        <ul aria-label={scheduleMessages.requests} className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:max-w-sm">
           {serverRequests.map((request) => {
             const summary = requestSummary(request.days);
             if (!summary || summary.shift !== shift) {
               return null;
             }
+            const selected = request.id === selectedRequestId;
             return (
-            <li key={request.id} className="flex flex-col gap-3 rounded-card bg-surface p-3 font-sans text-ink">
+            <li
+              key={request.id}
+              ref={(node) => {
+                requestItems.current[request.id] = node;
+              }}
+              aria-current={selected ? "true" : undefined}
+              className={[
+                "flex flex-col gap-3 rounded-xl border border-border p-3 font-sans text-foreground",
+                selected ? "bg-accent" : "bg-card",
+              ].join(" ")}
+            >
               {summary ? (
                 <p
                   className={`rounded-lg px-3 py-2 ${
                     request.status === "rejected"
-                      ? "text-muted"
+                      ? "text-muted-foreground"
                       : assignmentClassName({ shift: summary.shift, status: request.status })
                   }`}
                 >

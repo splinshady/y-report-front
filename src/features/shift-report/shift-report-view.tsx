@@ -116,24 +116,24 @@ export function ShiftReportView({
 
   return (
     <div className="flex flex-col gap-4">
-      {plate ? <p className="font-sans text-body tracking-body text-ink">{plate}</p> : null}
+      {plate ? <p className="font-sans text-body tracking-body text-foreground">{plate}</p> : null}
       {visibleDate ? (
-        <p className="font-sans text-body tracking-body text-ink">{shiftReportMessages.dateLabel(visibleDate)}</p>
+        <p className="font-sans text-body tracking-body text-foreground">{shiftReportMessages.dateLabel(visibleDate)}</p>
       ) : null}
-      <p className="font-sans text-body tracking-body text-ink">
+      <p className="font-sans text-body tracking-body text-foreground">
         {report.shift === "day" ? shiftReportMessages.day : shiftReportMessages.night}
       </p>
       <dl className="flex flex-col gap-2">
         {numberFields.map((field) => (
           <div key={field.key}>
-            <dt className="font-sans text-body tracking-body text-muted">{field.label}</dt>
-            <dd className="font-sans text-body tracking-body text-ink">{report[field.key]}</dd>
+            <dt className="font-sans text-body tracking-body text-muted-foreground">{field.label}</dt>
+            <dd className="font-sans text-body tracking-body text-foreground">{report[field.key]}</dd>
           </div>
         ))}
       </dl>
       <div className="flex gap-2">
         {photoUrls.map((url) => (
-          <img key={url} src={url} alt="" className="size-16 rounded-card object-cover" />
+          <img key={url} src={url} alt="" className="size-16 rounded-md object-cover" />
         ))}
       </div>
     </div>

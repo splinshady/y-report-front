@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { ShiftSwitch } from "../../components/shift-switch";
 import { Button } from "../../components/ui/button";
+import { FieldLabel } from "../../components/ui/field-label";
+import { Input } from "../../components/ui/input";
 import { type CarsApi } from "../cars/api";
 import { ShiftReportRequestError, type ShiftReportApi, type ShiftReportPhotoFile, type ShiftReportShift } from "./api";
 import {
@@ -14,9 +17,6 @@ import {
   type ShiftReportNumberKey,
 } from "./field-errors";
 import { shiftReportMessages } from "./messages";
-
-const fieldClassName =
-  "min-h-touch rounded-card border bg-surface px-4 font-sans text-body tracking-body text-ink";
 
 const numberFields = shiftReportNumberKeys.map((key) => ({
   key,
@@ -76,7 +76,7 @@ async function readPhotoFile(file: File): Promise<ShiftReportPhotoFile> {
 }
 
 function controlClass(invalid: boolean) {
-  return `${fieldClassName} ${invalid ? "border-danger" : "border-border"}`;
+  return invalid ? "border-destructive" : undefined;
 }
 
 function fieldId(field: ShiftReportField) {
@@ -264,46 +264,28 @@ export function ShiftReportPage({
     .find((code) => code != null);
 
   return (
-    <div className="flex flex-col gap-4">
-      {plate ? <p className="font-sans text-body tracking-body text-ink">{plate}</p> : null}
-      {visibleDate ? (
-        <p className="font-sans text-body tracking-body text-ink">{shiftReportMessages.dateLabel(visibleDate)}</p>
-      ) : null}
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          aria-pressed={shift === "day"}
-          aria-invalid={shiftRejected && shift === "day"}
-          className={shiftRejected && shift === "day" ? "ring-2 ring-danger" : ""}
-          onClick={() => {
-            setShift("day");
-            setFormError(null);
-          }}
-        >
-          {shiftReportMessages.day}
-        </Button>
-        <Button
-          type="button"
-          aria-pressed={shift === "night"}
-          aria-invalid={shiftRejected && shift === "night"}
-          className={shiftRejected && shift === "night" ? "ring-2 ring-danger" : ""}
-          onClick={() => {
-            setShift("night");
-            setFormError(null);
-          }}
-        >
-          {shiftReportMessages.night}
-        </Button>
-      </div>
+    <div className="flex flex-col gap-3">
+      {plate ? <p className="font-sans text-sm font-medium text-foreground">{plate}</p> : null}
+      <ShiftSwitch
+        value={shift}
+        invalid={shiftRejected}
+        dayLabel={shiftReportMessages.day}
+        nightLabel={shiftReportMessages.night}
+        onChange={(next) => {
+          setShift(next);
+          setFormError(null);
+        }}
+      />
       <form
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void submitCreate();
         }}
       >
-        <div className="flex flex-col gap-2">
-          <input
+        <div className="grid gap-1.5">
+          <FieldLabel htmlFor={fieldId("date")}>{shiftReportMessages.dateLabel(visibleDate ?? today)}</FieldLabel>
+          <Input
             id={fieldId("date")}
             type="date"
             value={date}
@@ -320,46 +302,47 @@ export function ShiftReportPage({
             className={controlClass(Boolean(shownErrors.date) || shiftRejected)}
           />
           {shownErrors.date ? (
-            <p id="shift-report-date-error" className="font-sans text-body tracking-body text-danger">
+            <p id="shift-report-date-error" className="font-sans text-sm text-destructive">
               {shiftReportMessages.fieldError[shownErrors.date]}
             </p>
           ) : null}
         </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-3">
         {numberFields.map((field) => {
           const error = numberError(field.key);
           return (
-            <div key={field.key} className="flex flex-col gap-2">
-              <label className="flex flex-col gap-2 font-sans text-body tracking-body text-ink">
-                {field.label}
-                <input
-                  id={fieldId(field.key)}
-                  value={numbers[field.key]}
-                  inputMode="decimal"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? `${fieldId(field.key)}-error` : undefined}
-                  onChange={(event) => {
-                    const nextNumbers = { ...numbers, [field.key]: event.target.value };
-                    setNumbers(nextNumbers);
-                    setServerErrors((current) => withoutField(current, field.key));
-                    setFormError(null);
-                    publishClientErrors(date, nextNumbers, photoFiles);
-                  }}
-                  className={controlClass(Boolean(error))}
-                />
-              </label>
+            <div key={field.key} className="grid min-w-0 gap-1.5">
+              <FieldLabel htmlFor={fieldId(field.key)}>{field.label}</FieldLabel>
+              <Input
+                id={fieldId(field.key)}
+                value={numbers[field.key]}
+                inputMode="decimal"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? `${fieldId(field.key)}-error` : undefined}
+                onChange={(event) => {
+                  const nextNumbers = { ...numbers, [field.key]: event.target.value };
+                  setNumbers(nextNumbers);
+                  setServerErrors((current) => withoutField(current, field.key));
+                  setFormError(null);
+                  publishClientErrors(date, nextNumbers, photoFiles);
+                }}
+                className={controlClass(Boolean(error))}
+              />
               {error ? (
-                <p id={`${fieldId(field.key)}-error`} className="font-sans text-body tracking-body text-danger">
+                <p id={`${fieldId(field.key)}-error`} className="font-sans text-sm text-destructive">
                   {shiftReportMessages.fieldError[error]}
                 </p>
               ) : null}
             </div>
           );
         })}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
         {photoSlots.map((slot, index) => {
           const key = `photo${slot}` as const;
           const invalid = shownErrors[key] != null;
           return (
-            <input
+            <Input
               key={slot}
               id={fieldId(key)}
               type="file"
@@ -379,13 +362,14 @@ export function ShiftReportPage({
             />
           );
         })}
+        </div>
         {photoError ? (
-          <p id="shift-report-photos-error" className="font-sans text-body tracking-body text-danger">
+          <p id="shift-report-photos-error" className="font-sans text-sm text-destructive">
             {photoError === "image" ? shiftReportMessages.fieldError.image : shiftReportMessages.photoMissing}
           </p>
         ) : null}
         {formError ? (
-          <p role="alert" className="font-sans text-body tracking-body text-danger">
+          <p role="alert" className="font-sans text-sm text-destructive">
             {shiftReportMessages.formError[formError]}
           </p>
         ) : null}

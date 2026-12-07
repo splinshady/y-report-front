@@ -148,8 +148,9 @@ describe("shift report page", () => {
 
     expect(await screen.findByText(plate)).toBeTruthy();
     expect(screen.getByText(shiftReportMessages.dateLabel(today))).toBeTruthy();
-    expect(screen.getByRole("button", { name: shiftReportMessages.day })).toBeTruthy();
-    expect(screen.getByRole("button", { name: shiftReportMessages.night })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` })).toBeTruthy();
+    expect(screen.getByText(shiftReportMessages.day)).toBeTruthy();
+    expect(screen.getByText(shiftReportMessages.night)).toBeTruthy();
     expect(screen.getByRole("button", { name: shiftReportMessages.create }).className).toContain("min-h-touch");
     expect(fileInputs()).toHaveLength(4);
     for (const input of fileInputs()) {
@@ -171,18 +172,18 @@ describe("shift report page", () => {
     const mileageStart = screen.getByRole("textbox", { name: shiftReportMessages.mileageStart });
     expect(memory.calls.create).toBe(0);
     expect(mileageStart.getAttribute("aria-invalid")).toBe("true");
-    expect(mileageStart.className).toContain("border-danger");
+    expect(mileageStart.className).toContain("border-destructive");
     expect(screen.getByText(shiftReportMessages.fieldError.required)).toBeTruthy();
 
     fireEvent.change(mileageStart, { target: { value: "0" } });
     expect(mileageStart.getAttribute("aria-invalid")).toBe("false");
-    expect(mileageStart.className).not.toContain("border-danger");
+    expect(mileageStart.className).not.toContain("border-destructive");
 
     fireEvent.change(fileInputs()[3] as HTMLInputElement, { target: { files: [] } });
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
     expect(memory.calls.create).toBe(0);
     expect(fileInputs()[3]?.getAttribute("aria-invalid")).toBe("true");
-    expect(fileInputs()[3]?.className).toContain("border-danger");
+    expect(fileInputs()[3]?.className).toContain("border-destructive");
     expect(screen.getByText(shiftReportMessages.photoMissing)).toBeTruthy();
   });
 
@@ -219,7 +220,7 @@ describe("shift report page", () => {
       expect(memory.calls.create).toBe(1);
     });
     expect(cash.getAttribute("aria-invalid")).toBe("true");
-    expect(cash.className).toContain("border-danger");
+    expect(cash.className).toContain("border-destructive");
     expect(screen.getByText(shiftReportMessages.fieldError.number)).toBeTruthy();
   });
 
@@ -258,7 +259,7 @@ describe("shift report page", () => {
 
     fillNumbers({ ...zeroValues(), mileageEnd: "-1.5", shiftTotal: "7" });
     chooseFiles(4);
-    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.night }));
+    fireEvent.click(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` }));
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
 
     await waitFor(() => {
@@ -290,6 +291,6 @@ describe("shift report page", () => {
     expect(memory.lastInput()?.date).toBe("2026-11-26");
     expect(screen.queryByText(shiftReportMessages.fieldError.date)).toBeNull();
     expect(screen.getByRole("alert").textContent).toBe(shiftReportMessages.formError.shift);
-    expect(date.className).toContain("border-danger");
+    expect(date.className).toContain("border-destructive");
   });
 });

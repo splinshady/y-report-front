@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { FieldLabel } from "../../components/ui/field-label";
+import { Input } from "../../components/ui/input";
+import { quietControlClassName } from "../../lib/interactive";
 import { type Car, type CarPhotoFile, type CarPhotoUpdate, type CarsApi } from "./api";
 import { carsMessages } from "./messages";
-
-const fieldClassName =
-  "min-h-touch rounded-card border border-border bg-surface px-4 font-sans text-body tracking-body text-ink";
 
 type PhotoChoice = { state: "keep" } | { state: "remove" } | { state: "replace"; file: File };
 
@@ -19,8 +19,9 @@ async function readPhotoFile(file: File): Promise<CarPhotoFile> {
 
 function carButtonClassName(selected: boolean): string {
   return [
-    "flex min-h-touch w-full items-center gap-3 rounded-card px-4 text-left font-sans text-body tracking-body",
-    selected ? "bg-surface font-medium text-ink" : "bg-transparent text-ink",
+    "flex min-h-touch w-full items-center gap-3 rounded-md px-4 text-left font-sans text-body tracking-body",
+    quietControlClassName,
+    selected ? "bg-accent font-medium text-accent-foreground" : "bg-transparent text-foreground",
   ].join(" ");
 }
 
@@ -88,25 +89,25 @@ function EditCarForm({
         void submitSave();
       }}
     >
-      <label className="flex flex-col gap-2 font-sans text-body tracking-body text-ink">
-        {carsMessages.plate}
-        <input value={plate} onChange={(event) => setPlate(event.target.value)} className={fieldClassName} />
-      </label>
-      <label className="flex flex-col gap-2 font-sans text-body tracking-body text-ink">
-        {carsMessages.photo}
-        <input
+      <div className="grid gap-1.5">
+        <FieldLabel htmlFor="car-plate">{carsMessages.plate}</FieldLabel>
+        <Input id="car-plate" value={plate} onChange={(event) => setPlate(event.target.value)} />
+      </div>
+      <div className="grid gap-1.5">
+        <FieldLabel htmlFor="car-photo">{carsMessages.photo}</FieldLabel>
+        <Input
+          id="car-photo"
           type="file"
           accept="image/*"
-          className={fieldClassName}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             setPhotoChoice(file ? { state: "replace", file } : { state: "remove" });
           }}
         />
-      </label>
+      </div>
       {car.hasPhoto && photoChoice.state === "keep" && photoUrl ? (
-        <button type="button" onClick={() => setPhotoChoice({ state: "remove" })}>
-          <img src={photoUrl} alt={carsMessages.photo} className="size-12 rounded-card object-cover" />
+        <button type="button" className={quietControlClassName} onClick={() => setPhotoChoice({ state: "remove" })}>
+          <img src={photoUrl} alt={carsMessages.photo} className="size-12 rounded-md object-cover" />
         </button>
       ) : null}
       <Button type="submit">{carsMessages.save}</Button>
@@ -213,7 +214,7 @@ export function CarsScreen({
             className={carButtonClassName(selectedId === car.id)}
             onClick={() => onSelect(car.id)}
           >
-            {photoUrls[car.id] ? <img src={photoUrls[car.id]} alt="" className="size-12 rounded-card object-cover" /> : null}
+            {photoUrls[car.id] ? <img src={photoUrls[car.id]} alt="" className="size-12 rounded-md object-cover" /> : null}
             <span>{car.plate}</span>
           </button>
         ))}
@@ -227,24 +228,24 @@ export function CarsScreen({
             void submitCreate();
           }}
         >
-          <label className="flex flex-col gap-2 font-sans text-body tracking-body text-ink">
-            {carsMessages.plate}
-            <input
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="car-draft-plate">{carsMessages.plate}</FieldLabel>
+            <Input
+              id="car-draft-plate"
               value={draftPlate}
               onChange={(event) => setDraftPlate(event.target.value)}
-              className={fieldClassName}
             />
-          </label>
-          <label className="flex flex-col gap-2 font-sans text-body tracking-body text-ink">
-            {carsMessages.photo}
-            <input
+          </div>
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="car-draft-photo">{carsMessages.photo}</FieldLabel>
+            <Input
+              id="car-draft-photo"
               key={draftFileKey}
               type="file"
               accept="image/*"
-              className={fieldClassName}
               onChange={(event) => setDraftPhoto(event.currentTarget.files?.[0] ?? null)}
             />
-          </label>
+          </div>
           <Button type="submit">{carsMessages.addCar}</Button>
         </form>
       ) : null}

@@ -1,15 +1,7 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
+import { cn } from "../../lib/utils";
+import { Button as ShadcnButton } from "./shadcn-button";
 
-export function Button({
-  className = "",
-  type = "button",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type={type}
-      className={`inline-flex min-h-touch items-center justify-center rounded-pill bg-link px-5 font-sans text-body tracking-body text-white ${className}`}
-      {...props}
-    />
-  );
+export function Button({ className, ...props }: ComponentProps<typeof ShadcnButton>) {
+  return <ShadcnButton className={cn("min-h-touch", className)} {...props} />;
 }

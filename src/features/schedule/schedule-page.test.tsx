@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Car, type CarsApi } from "../cars/api";
 import { carsMessages } from "../cars/messages";
 import { type ScheduleApi, type ScheduleRequest } from "./api";
@@ -147,6 +147,20 @@ function modeButton(name: string) {
   return screen.getByRole("button", { name });
 }
 
+function shiftSwitch() {
+  return screen.getByRole("switch", { name: `${scheduleMessages.day} / ${scheduleMessages.night}` });
+}
+
+function selectShift(shift: "day" | "night") {
+  const nightOn = shiftSwitch().getAttribute("aria-checked") === "true";
+  if (shift === "night" && !nightOn) {
+    fireEvent.click(shiftSwitch());
+  }
+  if (shift === "day" && nightOn) {
+    fireEvent.click(shiftSwitch());
+  }
+}
+
 function calendars() {
   return [...document.querySelectorAll<HTMLElement>("[data-slot=calendar]")];
 }
@@ -187,6 +201,7 @@ function showMonth(year: number, monthIndex: number) {
 describe("SchedulePage", () => {
   afterEach(() => {
     cleanup();
+    HTMLElement.prototype.scrollIntoView = function scrollIntoView() {};
   });
 
   it("прошедший день недоступен, сегодня ставит день и повтор снимает", async () => {
@@ -223,17 +238,14 @@ describe("SchedulePage", () => {
   it("на одну дату ставятся обе смены, период не снимает другую", async () => {
     await renderSchedule();
 
-    const dayMode = modeButton(scheduleMessages.day);
-    const nightMode = modeButton(scheduleMessages.night);
-    expect(dayMode.getAttribute("aria-pressed")).toBe("true");
-    expect(nightMode.getAttribute("aria-pressed")).toBe("false");
-    expect(dayMode.className).toContain("min-h-touch");
-    expect(nightMode.className).toContain("min-h-touch");
+    expect(shiftSwitch().getAttribute("aria-checked")).toBe("false");
+    expect(shiftSwitch().closest("div")?.className).toContain("min-h-touch");
+    expect(screen.getByText(scheduleMessages.day)).toBeTruthy();
+    expect(screen.getByText(scheduleMessages.night)).toBeTruthy();
 
     fireEvent.click(dayButton(today));
-    fireEvent.click(nightMode);
-    expect(dayMode.getAttribute("aria-pressed")).toBe("false");
-    expect(nightMode.getAttribute("aria-pressed")).toBe("true");
+    selectShift("night");
+    expect(shiftSwitch().getAttribute("aria-checked")).toBe("true");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
     expect(dayButton(today).className).not.toContain("bg-tile-lilac");
 
@@ -241,7 +253,7 @@ describe("SchedulePage", () => {
     expect(dayButton(today).className).toContain("bg-tile-lilac");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
 
-    fireEvent.click(dayMode);
+    selectShift("day");
     expect(dayButton(today).className).toContain("bg-tile-blue");
     expect(dayButton(today).className).not.toContain("bg-tile-lilac");
 
@@ -253,14 +265,14 @@ describe("SchedulePage", () => {
     expect(dayButton(new Date(2026, 10, 27)).className).toContain("bg-tile-blue");
     expect(dayButton(today).className).toContain("bg-tile-blue");
 
-    fireEvent.click(nightMode);
+    selectShift("night");
     expect(dayButton(today).className).toContain("bg-tile-lilac");
     expect(dayButton(new Date(2026, 10, 26)).className).not.toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 26)).className).not.toContain("bg-tile-lilac");
 
     fireEvent.click(dayButton(today));
     expect(dayButton(today).className).not.toContain("bg-tile-lilac");
-    fireEvent.click(dayMode);
+    selectShift("day");
     expect(dayButton(today).className).toContain("bg-tile-blue");
   });
 
@@ -287,18 +299,18 @@ describe("SchedulePage", () => {
     fireEvent.click(dayButton(new Date(2026, 10, 24)));
     fireEvent.click(dayButton(new Date(2026, 10, 20)));
     expect(period.getAttribute("aria-pressed")).toBe("true");
-    expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("ring-ink");
+    expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("ring-foreground");
     expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 20)).getAttribute("aria-pressed")).not.toBe("true");
 
     fireEvent.click(dayButton(today));
-    expect(dayButton(today).className).toContain("ring-ink");
+    expect(dayButton(today).className).toContain("ring-foreground");
     expect(dayButton(today).getAttribute("aria-pressed")).toBe("true");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
 
     fireEvent.click(dayButton(new Date(2026, 10, 24)));
     expect(period.getAttribute("aria-pressed")).toBe("true");
-    expect(dayButton(today).className).toContain("ring-ink");
+    expect(dayButton(today).className).toContain("ring-foreground");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 26)).className).not.toContain("bg-tile-blue");
   });
@@ -324,6 +336,41 @@ describe("SchedulePage", () => {
     expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("bg-tile-blue");
   });
 
+  it("созданный период наводится и нажимается целиком", async () => {
+    await renderSchedule();
+
+    fireEvent.click(modeButton(scheduleMessages.period));
+    fireEvent.click(dayButton(new Date(2026, 10, 25)));
+    fireEvent.click(dayButton(new Date(2026, 10, 27)));
+
+    const start = dayButton(new Date(2026, 10, 25));
+    const middle = dayButton(new Date(2026, 10, 26));
+    const end = dayButton(new Date(2026, 10, 27));
+    const next = dayButton(new Date(2026, 10, 28));
+    expect(start.getAttribute("data-period")).toBe(middle.getAttribute("data-period"));
+    expect(end.getAttribute("data-period")).toBe(middle.getAttribute("data-period"));
+    expect(next.getAttribute("data-period")).toBeNull();
+
+    expect(start.className).toContain("rounded-l-xl");
+    expect(middle.className).toContain("rounded-none");
+    expect(end.className).toContain("rounded-r-xl");
+
+    expect(middle.getAttribute("data-period")).toBeTruthy();
+    fireEvent.pointerEnter(middle);
+    expect(dayButton(new Date(2026, 10, 25)).getAttribute("data-period-state")).toBe("hover");
+    expect(dayButton(new Date(2026, 10, 26)).getAttribute("data-period-state")).toBe("hover");
+    expect(dayButton(new Date(2026, 10, 27)).getAttribute("data-period-state")).toBe("hover");
+    expect(dayButton(new Date(2026, 10, 28)).getAttribute("data-period-state")).toBeNull();
+    fireEvent.pointerDown(middle);
+    expect(dayButton(new Date(2026, 10, 25)).getAttribute("data-period-state")).toBe("press");
+    expect(middle.className).not.toContain("ring-accent");
+
+    fireEvent.click(dayButton(new Date(2026, 10, 26)));
+    expect(dayButton(new Date(2026, 10, 25)).className).not.toContain("bg-tile-blue");
+    expect(dayButton(new Date(2026, 10, 26)).className).not.toContain("bg-tile-blue");
+    expect(dayButton(new Date(2026, 10, 27)).className).not.toContain("bg-tile-blue");
+  });
+
   it("период заполняет от ранней даты, если вторая раньше", async () => {
     await renderSchedule();
 
@@ -344,11 +391,11 @@ describe("SchedulePage", () => {
     const period = modeButton(scheduleMessages.period);
     fireEvent.click(period);
     fireEvent.click(dayButton(today));
-    expect(dayButton(today).className).toContain("ring-ink");
+    expect(dayButton(today).className).toContain("ring-foreground");
 
     fireEvent.click(period);
     expect(period.getAttribute("aria-pressed")).toBe("false");
-    expect(dayButton(today).className).not.toContain("ring-ink");
+    expect(dayButton(today).className).not.toContain("ring-foreground");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
 
     fireEvent.click(dayButton(today));
@@ -383,11 +430,11 @@ describe("SchedulePage", () => {
     expect((create as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: scheduleMessages.confirm })).toBeNull();
     expect(create.className).toContain("min-h-touch");
-    expect(create.className).toContain("bg-accent");
+    expect(create.className).toContain("bg-primary");
     expect(create.className).not.toContain("bg-link");
 
     fireEvent.click(dayButton(today));
-    fireEvent.click(modeButton(scheduleMessages.night));
+    selectShift("night");
     fireEvent.click(dayButton(new Date(2026, 10, 26)));
 
     expect((create as HTMLButtonElement).disabled).toBe(false);
@@ -408,15 +455,23 @@ describe("SchedulePage", () => {
     expect(screen.getAllByRole("button", { name: scheduleMessages.reject })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: scheduleMessages.remove })).toHaveLength(1);
     const requests = screen.getByRole("list", { name: scheduleMessages.requests });
+    expect(requests.className).toContain("overflow-y-auto");
+    expect(requests.className).toContain("flex-1");
+    expect(requests.className).toContain("min-h-0");
     expect(requests.parentElement?.className).toContain("md:flex-row");
+    expect(requests.parentElement?.className).toContain("flex-1");
+    expect(requests.parentElement?.className).toContain("min-h-0");
+    expect(requests.parentElement?.className).toContain("overflow-y-auto");
     expect(requests.parentElement?.querySelector("[data-slot=calendar]")).toBeTruthy();
     expect(requests.parentElement?.contains(create)).toBe(true);
 
     fireEvent.click(nightCell);
+    expect(nightLine.closest("li")?.getAttribute("aria-current")).toBe("true");
+    expect(nightLine.closest("li")?.className).toContain("bg-accent");
     expect(nightCell.className).toContain("bg-tile-rose");
     expect((create as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.click(modeButton(scheduleMessages.day));
+    selectShift("day");
     expect(dayButton(today).className).toContain("bg-tile-sage");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 26)).className).not.toContain("bg-tile-rose");
@@ -439,7 +494,7 @@ describe("SchedulePage", () => {
         .disabled,
     ).toBe(true);
 
-    fireEvent.click(modeButton(scheduleMessages.night));
+    selectShift("night");
     expect(screen.queryByText(scheduleMessages.requestLine(today, "day"))).toBeNull();
     expect(dayButton(new Date(2026, 10, 26)).className).toContain("bg-tile-rose");
     const nightRequest = screen.getByText(scheduleMessages.requestLine(new Date(2026, 10, 26), "night")).closest("li");
@@ -463,10 +518,55 @@ describe("SchedulePage", () => {
     fireEvent.click(dayButton(new Date(2026, 10, 26)));
     expect(dayButton(new Date(2026, 10, 26)).className).toContain("bg-approved-night");
 
-    fireEvent.click(modeButton(scheduleMessages.day));
+    selectShift("day");
     fireEvent.click(dayButton(today));
     expect(dayButton(today).className).toContain("bg-approved-day");
     expect(screen.queryByText(scheduleMessages.requestLine(new Date(2026, 10, 26), "night"))).toBeNull();
+  });
+
+  it("клик по дню запроса прокручивает список и подсвечивает выбранный пункт", async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+
+    await renderSchedule();
+    fireEvent.click(dayButton(today));
+    fireEvent.click(dayButton(new Date(2026, 10, 26)));
+    fireEvent.click(modeButton(scheduleMessages.createRequest));
+    await settle();
+
+    fireEvent.click(dayButton(new Date(2026, 10, 26)));
+    const first = screen.getByText(scheduleMessages.requestLine(today, "day")).closest("li");
+    const second = screen.getByText(scheduleMessages.requestLine(new Date(2026, 10, 26), "day")).closest("li");
+    expect(second?.getAttribute("aria-current")).toBe("true");
+    expect(second?.className).toContain("bg-accent");
+    expect(first?.getAttribute("aria-current")).toBeNull();
+    expect(first?.className).toContain("bg-card");
+    expect(first?.className).not.toMatch(/(?:^|\s)bg-accent(?:\s|$)/);
+    expect(scrollIntoView).toHaveBeenCalled();
+
+    fireEvent.click(dayButton(today));
+    expect(screen.getByText(scheduleMessages.requestLine(today, "day")).closest("li")?.getAttribute("aria-current")).toBe(
+      "true",
+    );
+    expect(
+      screen.getByText(scheduleMessages.requestLine(new Date(2026, 10, 26), "day")).closest("li")?.getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  it("клик по сохранённому периоду подсвечивает пункт в списке", async () => {
+    await renderSchedule();
+
+    fireEvent.click(modeButton(scheduleMessages.period));
+    fireEvent.click(dayButton(new Date(2026, 10, 25)));
+    fireEvent.click(dayButton(new Date(2026, 10, 27)));
+    fireEvent.click(modeButton(scheduleMessages.createRequest));
+    await settle();
+
+    fireEvent.click(dayButton(new Date(2026, 10, 26)));
+    const item = screen.getByText(scheduleMessages.periodLine(new Date(2026, 10, 25), new Date(2026, 10, 27), "day")).closest("li");
+    expect(item?.getAttribute("aria-current")).toBe("true");
+    expect(item?.className).toContain("bg-accent");
+    expect(dayButton(new Date(2026, 10, 26)).className).toContain("bg-tile-sage");
   });
 
   it("остальные месяцы и годы можно смотреть, но дни вне окна не назначаются", async () => {
@@ -523,14 +623,14 @@ describe("SchedulePage", () => {
     fireEvent.click(period);
     fireEvent.click(requested);
     expect(period.getAttribute("aria-pressed")).toBe("true");
-    expect(requested.className).not.toContain("ring-ink");
+    expect(requested.className).not.toContain("ring-foreground");
     expect(requested.getAttribute("aria-pressed")).not.toBe("true");
     expect(requested.className).toContain("bg-tile-sage");
 
     fireEvent.click(dayButton(new Date(2026, 10, 28)));
     fireEvent.click(requested);
     expect(period.getAttribute("aria-pressed")).toBe("true");
-    expect(dayButton(new Date(2026, 10, 28)).className).toContain("ring-ink");
+    expect(dayButton(new Date(2026, 10, 28)).className).toContain("ring-foreground");
     expect(dayButton(new Date(2026, 10, 29)).className).not.toContain("bg-tile-blue");
     expect(screen.getByRole("listitem").textContent).toBe(requestText);
   });
@@ -677,7 +777,7 @@ describe("SchedulePage", () => {
     fireEvent.click(overviewCell(today));
     expect(dayButton(today).className).toContain("bg-tile-blue");
 
-    fireEvent.click(modeButton(scheduleMessages.night));
+    selectShift("night");
     fireEvent.click(dayButton(new Date(2026, 10, 26)));
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 26)).className).toContain("bg-tile-lilac");
@@ -689,7 +789,7 @@ describe("SchedulePage", () => {
     expect(overviewCell(today).innerHTML).not.toContain("clip-path");
     expect(dayButton(today).className).toContain("bg-tile-lilac");
 
-    fireEvent.click(modeButton(scheduleMessages.day));
+    selectShift("day");
     expect(dayButton(today).className).toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 26)).className).not.toContain("bg-tile-lilac");
     expect(screen.queryByText(scheduleMessages.requestLine(today, "night"))).toBeNull();
@@ -713,7 +813,7 @@ describe("SchedulePage", () => {
     expect(single.innerHTML).not.toContain("bg-tile-sage");
     expect(single.innerHTML).not.toContain("clip-path");
 
-    fireEvent.click(modeButton(scheduleMessages.night));
+    selectShift("night");
     expect(screen.getByText(scheduleMessages.requestLine(today, "night"))).toBeTruthy();
     expect(screen.getByText(scheduleMessages.requestLine(new Date(2026, 10, 26), "night"))).toBeTruthy();
     expect(screen.queryByText(scheduleMessages.requestLine(today, "day"))).toBeNull();
@@ -728,7 +828,7 @@ describe("SchedulePage", () => {
     expect(overviewCell(today).innerHTML).toContain("bg-approved-night");
     expect(overviewCell(today).innerHTML).toContain("clip-path");
 
-    fireEvent.click(modeButton(scheduleMessages.day));
+    selectShift("day");
     const dayToday = screen.getByText(scheduleMessages.requestLine(today, "day")).closest("li");
     fireEvent.click(within(dayToday as HTMLElement).getByRole("button", { name: scheduleMessages.confirm }));
     await settle();
@@ -760,7 +860,7 @@ describe("SchedulePage", () => {
 
     await renderSchedule(api);
     fireEvent.click(dayButton(today));
-    fireEvent.click(modeButton(scheduleMessages.night));
+    selectShift("night");
     fireEvent.click(dayButton(today));
     fireEvent.click(modeButton(scheduleMessages.createRequest));
     await settle();
@@ -770,7 +870,7 @@ describe("SchedulePage", () => {
     expect(dayButton(today).className).toContain("bg-tile-lilac");
     expect(screen.queryByText(scheduleMessages.requestLine(today, "night"))).toBeNull();
 
-    fireEvent.click(modeButton(scheduleMessages.day));
+    selectShift("day");
     expect(dayButton(today).className).toContain("bg-tile-sage");
     expect(screen.getByText(scheduleMessages.requestLine(today, "day"))).toBeTruthy();
     expect(screen.queryByText(scheduleMessages.requestLine(today, "night"))).toBeNull();

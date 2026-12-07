@@ -31,7 +31,11 @@ export const shiftReportMessages = {
   cashStart: "Нал начало",
   cashEnd: "Нал конец",
   shiftTotal: "Итого за смену",
+  shiftTotalPreview: (value: number) => `${new Intl.NumberFormat("ru-RU").format(value)} ₽`,
   create: "Создать отчёт",
+  open: "Перейти",
+  openAria: (date: Date, shift: "day" | "night") =>
+    `Перейти: ${dateLabel(date)}, ${shift === "day" ? "День" : "Ночь"}`,
   fieldError: {
     required: "Заполните поле",
     number: "Введите число",
