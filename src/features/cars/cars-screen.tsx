@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { FieldLabel } from "../../components/ui/field-label";
+import { FileAttachment } from "../../components/ui/file-attachment";
 import { Input } from "../../components/ui/input";
 import { quietControlClassName } from "../../lib/interactive";
 import { type Car, type CarPhotoFile, type CarPhotoUpdate, type CarsApi } from "./api";
@@ -95,21 +96,17 @@ function EditCarForm({
       </div>
       <div className="grid gap-1.5">
         <FieldLabel htmlFor="car-photo">{carsMessages.photo}</FieldLabel>
-        <Input
+        <FileAttachment
           id="car-photo"
-          type="file"
+          file={photoChoice.state === "replace" ? photoChoice.file : null}
+          previewUrl={photoChoice.state === "keep" ? photoUrl : null}
           accept="image/*"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            setPhotoChoice(file ? { state: "replace", file } : { state: "remove" });
+          emptyTitle={carsMessages.photo}
+          onFileChange={(next) => {
+            setPhotoChoice(next ? { state: "replace", file: next } : { state: "remove" });
           }}
         />
       </div>
-      {car.hasPhoto && photoChoice.state === "keep" && photoUrl ? (
-        <button type="button" className={quietControlClassName} onClick={() => setPhotoChoice({ state: "remove" })}>
-          <img src={photoUrl} alt={carsMessages.photo} className="size-12 rounded-md object-cover" />
-        </button>
-      ) : null}
       <Button type="submit">{carsMessages.save}</Button>
       <Button type="button" onClick={() => void submitDelete()}>
         {carsMessages.deleteCar}
@@ -238,12 +235,13 @@ export function CarsScreen({
           </div>
           <div className="grid gap-1.5">
             <FieldLabel htmlFor="car-draft-photo">{carsMessages.photo}</FieldLabel>
-            <Input
+            <FileAttachment
               id="car-draft-photo"
               key={draftFileKey}
-              type="file"
+              file={draftPhoto}
               accept="image/*"
-              onChange={(event) => setDraftPhoto(event.currentTarget.files?.[0] ?? null)}
+              emptyTitle={carsMessages.photo}
+              onFileChange={setDraftPhoto}
             />
           </div>
           <Button type="submit">{carsMessages.addCar}</Button>

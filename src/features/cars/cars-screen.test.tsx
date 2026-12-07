@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { attachmentMessages } from "../../messages/attachment";
 import { type Car, type CarPhotoUpdate, type CarsApi } from "./api";
 import { CarsScreen } from "./cars-screen";
 import { carsMessages } from "./messages";
@@ -156,7 +157,9 @@ describe("CarsScreen", () => {
     expect(screen.getByRole("button", { name: "В456" })).toBeTruthy();
 
     const editAfterReplace = screen.getByRole("form", { name: carsMessages.save });
-    fireEvent.click(within(editAfterReplace).getByRole("button", { name: carsMessages.photo }));
+    fireEvent.click(
+      within(editAfterReplace).getByRole("button", { name: attachmentMessages.remove(carsMessages.photo) }),
+    );
     fireEvent.click(within(editAfterReplace).getByRole("button", { name: carsMessages.save }));
     await settle();
     expect(memory.updates.at(-1)?.photo).toEqual({ state: "remove" });

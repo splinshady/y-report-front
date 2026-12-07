@@ -153,9 +153,7 @@ describe("shift report page", () => {
     expect(screen.getByText(shiftReportMessages.night)).toBeTruthy();
     expect(screen.getByRole("button", { name: shiftReportMessages.create }).className).toContain("min-h-touch");
     expect(fileInputs()).toHaveLength(4);
-    for (const input of fileInputs()) {
-      expect(input.className).toContain("min-h-touch");
-    }
+    expect(document.querySelectorAll('[data-slot="attachment"]')).toHaveLength(4);
     expect(screen.getByRole("textbox", { name: shiftReportMessages.mileageStart }).className).toContain(
       "min-h-touch",
     );
@@ -184,7 +182,7 @@ describe("shift report page", () => {
     expect(memory.calls.create).toBe(0);
     expect(fileInputs()[3]?.getAttribute("aria-invalid")).toBe("true");
     expect(fileInputs()[3]?.className).toContain("border-destructive");
-    expect(screen.getByText(shiftReportMessages.photoMissing)).toBeTruthy();
+    expect(screen.getAllByText(shiftReportMessages.photoMissing).length).toBeGreaterThan(0);
   });
 
   it("нечисло подсвечивается и правится без повторной отправки", async () => {
@@ -255,7 +253,6 @@ describe("shift report page", () => {
     });
     await screen.findByText(plate);
     expect(document.querySelector("dl")).toBeNull();
-    expect(document.querySelector("img")).toBeNull();
 
     fillNumbers({ ...zeroValues(), mileageEnd: "-1.5", shiftTotal: "7" });
     chooseFiles(4);
@@ -272,7 +269,6 @@ describe("shift report page", () => {
     expect(memory.lastInput()?.mileageEnd).toBe(-1.5);
     expect(memory.lastInput()?.photos).toHaveLength(4);
     expect(document.querySelector("dl")).toBeNull();
-    expect(document.querySelector("img")).toBeNull();
   });
 
   it("будущий день уходит на сервер, ошибка смены показывается на форме", async () => {

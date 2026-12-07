@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ShiftSwitch } from "../../components/shift-switch";
 import { Button } from "../../components/ui/button";
 import { FieldLabel } from "../../components/ui/field-label";
+import { FileAttachment } from "../../components/ui/file-attachment";
 import { Input } from "../../components/ui/input";
 import { type CarsApi } from "../cars/api";
 import { ShiftReportRequestError, type ShiftReportApi, type ShiftReportPhotoFile, type ShiftReportShift } from "./api";
@@ -337,21 +338,29 @@ export function ShiftReportPage({
           );
         })}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3">
         {photoSlots.map((slot, index) => {
           const key = `photo${slot}` as const;
           const invalid = shownErrors[key] != null;
+          const code = shownErrors[key];
           return (
-            <Input
+            <FileAttachment
               key={slot}
               id={fieldId(key)}
-              type="file"
+              file={photoFiles[index]}
               accept="image/*"
-              aria-invalid={invalid}
+              invalid={invalid}
+              saving={saving}
+              emptyTitle={shiftReportMessages.photoSlot(slot)}
+              errorText={
+                code === "image"
+                  ? shiftReportMessages.fieldError.image
+                  : code
+                    ? shiftReportMessages.photoMissing
+                    : null
+              }
               aria-describedby={photoError ? "shift-report-photos-error" : undefined}
-              className={controlClass(invalid)}
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0] ?? null;
+              onFileChange={(file) => {
                 const next = [...photoFiles] as [File | null, File | null, File | null, File | null];
                 next[index] = file;
                 setPhotoFiles(next);

@@ -43,6 +43,7 @@ export const shiftReportMessages = {
     image: "Нужно изображение",
   },
   photoMissing: "Добавьте фото",
+  photoSlot: (slot: 1 | 2 | 3 | 4) => `Фото ${slot}`,
   formError: {
     shift: "На эту смену нет утверждённой заявки",
     duplicate: "Отчёт на эту смену уже есть",
