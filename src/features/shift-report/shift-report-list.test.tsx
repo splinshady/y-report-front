@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { type CarsApi } from "../cars/api";
@@ -26,8 +26,9 @@ function report(partial: Pick<ShiftReport, "id" | "date" | "shift" | "wash" | "s
   };
 }
 
-const carsApi: Pick<CarsApi, "list"> = {
-  list: async () => [{ id: carId, plate, hasPhoto: false }],
+const carsApi: Pick<CarsApi, "list" | "readPhoto"> = {
+  list: async () => [{ id: carId, plate, hasPhoto: true }],
+  readPhoto: async () => new Blob([Uint8Array.from([1])], { type: "image/png" }),
 };
 
 function apiWith(reports: ShiftReport[]): ShiftReportApi {
@@ -110,7 +111,24 @@ describe("ShiftReportList", () => {
       }),
     ]);
 
-    expect(await screen.findByText("21")).toBeTruthy();
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = () => "blob:car-photo";
+    URL.revokeObjectURL = () => undefined;
+
+    try {
+      expect(await screen.findByText("21")).toBeTruthy();
+      const heading = await screen.findByRole("heading", { name: shiftReportMessages.titleForCar(plate) });
+      const create = screen.getByRole("link", { name: shiftReportMessages.create });
+      expect(heading.parentElement?.parentElement).toBe(create.parentElement);
+      expect(create.parentElement?.className).toContain("justify-between");
+      await waitFor(() => {
+        expect(heading.parentElement?.querySelector("img")?.getAttribute("src")).toBe("blob:car-photo");
+      });
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
     expect(screen.getByRole("list").className).toContain("overflow-y-auto");
     for (const item of screen.getAllByRole("listitem")) {
       expect(item.className).toContain("shrink-0");

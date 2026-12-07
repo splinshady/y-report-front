@@ -261,13 +261,19 @@
     @apply border-border outline-ring/50;
   }
 
+  html,
+  body,
+  #root {
+    @apply h-full overflow-hidden bg-background text-foreground;
+  }
+
   html {
-    @apply bg-background text-foreground antialiased;
+    @apply antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply font-sans;
   }
 
   button:not(:disabled),

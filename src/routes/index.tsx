@@ -7,6 +7,7 @@ import {
   redirect,
   useNavigate,
   useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppNav } from "../components/app-nav";
@@ -346,10 +347,16 @@ const navLayoutRoute = createRoute({
   },
   component: function NavLayout() {
     const { membership } = navLayoutRoute.useRouteContext();
+    const reportList = useRouterState({
+      select: (state) => {
+        const [section, carId, extra] = state.location.pathname.split("/").filter(Boolean);
+        return section === "reports" && carId != null && extra == null;
+      },
+    });
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <AppNav hasTaxiPark={membership != null} />
-        <PageLayout>
+        <PageLayout scroll={!reportList}>
           <Outlet />
         </PageLayout>
       </div>

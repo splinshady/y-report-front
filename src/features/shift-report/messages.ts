@@ -58,6 +58,7 @@ export const shiftReportMessages = {
   moneyAmount: (value: number) => new Intl.NumberFormat("ru-RU").format(value),
   moneySlot: new Intl.NumberFormat("ru-RU").format(15000),
   create: "Создать отчёт",
+  titleForCar: (plate: string) => `Отчёты для ${plate}`,
   open: "Перейти",
   openAria: (date: Date, shift: "day" | "night") =>
     `Перейти: ${dateLabel(date)}, ${shift === "day" ? "День" : "Ночь"}`,

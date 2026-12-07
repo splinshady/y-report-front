@@ -19,4 +19,17 @@ describe("PageLayout", () => {
     expect(layout?.className).toContain("overflow-y-auto");
     expect(layout?.className).toContain(pageGutterClassName);
   });
+
+  it("может запретить прокрутку страницы", () => {
+    render(
+      <PageLayout scroll={false}>
+        <p>Без прокрутки</p>
+      </PageLayout>,
+    );
+
+    const layout = screen.getByText("Без прокрутки").parentElement;
+
+    expect(layout?.className).toContain("overflow-hidden");
+    expect(layout?.className).not.toContain("overflow-y-auto");
+  });
 });

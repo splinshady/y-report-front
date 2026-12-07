@@ -685,7 +685,12 @@ describe("index route", () => {
       await reports.load();
 
       expect(reports.state.location.pathname).toBe(paths.carReports.replace("$carId", "car-2"));
-      expect(await screen.findByText("В002ВВ77")).toBeTruthy();
+      const reportHeading = await screen.findByRole("heading", {
+        name: shiftReportMessages.titleForCar("В002ВВ77"),
+      });
+      const reportPage = reportHeading.closest(".max-w-screen-xl");
+      expect(reportPage?.className).toContain("overflow-hidden");
+      expect(reportPage?.className).not.toContain("overflow-y-auto");
       expect(screen.queryByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` })).toBeNull();
       expect(document.querySelector('input[type="file"]')).toBeNull();
       expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
@@ -694,7 +699,8 @@ describe("index route", () => {
       fireEvent.click(screen.getByRole("link", { name: shiftReportMessages.create }));
       await reports.load();
       expect(reports.state.location.pathname).toBe(paths.shiftReportCreate.replace("$carId", "car-2"));
-      expect(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` })).toBeTruthy();
+      const createSwitch = screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` });
+      expect(createSwitch.closest(".max-w-screen-xl")?.className).toContain("overflow-y-auto");
       expect(screen.getByRole("button", { name: shiftReportMessages.create })).toBeTruthy();
 
       fireEvent.click(screen.getByRole("link", { name: navigationMessages.reports }));

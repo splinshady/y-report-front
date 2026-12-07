@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { DropletsIcon } from "lucide-react";
+import { CarFrontIcon, DropletsIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AccountAvatar } from "../../components/ui/avatar";
 import { MoneyAmount } from "../../components/ui/belarusian-ruble";
+import { PageTitle } from "../../components/ui/type";
 import { controlClassName, filledControlClassName } from "../../lib/interactive";
 import { paths } from "../../routes/paths";
 import { type CarsApi } from "../cars/api";
@@ -67,21 +68,39 @@ export function ShiftReportList({
 }: {
   carId: string;
   api: ShiftReportApi;
-  carsApi: Pick<CarsApi, "list">;
+  carsApi: Pick<CarsApi, "list" | "readPhoto">;
 }) {
   const [plate, setPlate] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [reports, setReports] = useState<ShiftReport[]>([]);
   const groups = useMemo(() => groupReportsByDate(reports), [reports]);
 
   useEffect(() => {
     let active = true;
+    let created: string | null = null;
     carsApi
       .list()
-      .then((cars) => {
+      .then(async (cars) => {
         if (!active) {
           return;
         }
-        setPlate(cars.find((car) => car.id === carId)?.plate ?? null);
+        const car = cars.find((item) => item.id === carId);
+        setPlate(car?.plate ?? null);
+        if (!car?.hasPhoto) {
+          setPhotoUrl(null);
+          return;
+        }
+        const blob = await carsApi.readPhoto(car.id);
+        if (!blob || !active) {
+          return;
+        }
+        created = URL.createObjectURL(blob);
+        if (!active) {
+          URL.revokeObjectURL(created);
+          created = null;
+          return;
+        }
+        setPhotoUrl(created);
       })
       .catch(() => undefined);
 
@@ -96,16 +115,40 @@ export function ShiftReportList({
 
     return () => {
       active = false;
+      if (created) {
+        URL.revokeObjectURL(created);
+      }
     };
   }, [api, carId, carsApi]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-      {plate ? <p className="shrink-0 font-sans text-body tracking-body text-foreground">{plate}</p> : null}
-      <Link to={paths.shiftReportCreate} params={{ carId }} className={`shrink-0 ${createLinkClassName}`}>
-        {shiftReportMessages.create}
-      </Link>
-      <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-y-contain">
+    <div className="grid h-full min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 overflow-hidden">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {plate ? (
+            <>
+              <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+                {photoUrl ? (
+                  <img src={photoUrl} alt="" className="size-full object-cover" />
+                ) : (
+                  <span className="flex size-full items-center justify-center">
+                    <CarFrontIcon className="size-5 text-muted-foreground/70" aria-hidden />
+                  </span>
+                )}
+              </span>
+              <PageTitle className="truncate">{shiftReportMessages.titleForCar(plate)}</PageTitle>
+            </>
+          ) : null}
+        </div>
+        <Link
+          to={paths.shiftReportCreate}
+          params={{ carId }}
+          className={`shrink-0 whitespace-nowrap ${createLinkClassName}`}
+        >
+          {shiftReportMessages.create}
+        </Link>
+      </div>
+      <ul className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-y-contain">
         {groups.map((group) => {
           const shifts = [group.day, group.night].filter((item): item is ShiftReport => item != null);
 

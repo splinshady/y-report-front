@@ -6,8 +6,12 @@ export function DisplayTitle({ children }: { children: ReactNode }) {
   );
 }
 
-export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="font-sans text-title font-semibold tracking-title text-foreground">{children}</h1>;
+export function PageTitle({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <h1 className={`font-sans text-title font-semibold tracking-title text-foreground ${className}`}>
+      {children}
+    </h1>
+  );
 }
 
 export const textLinkClassName =
