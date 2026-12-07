@@ -111,6 +111,10 @@ describe("ShiftReportList", () => {
     ]);
 
     expect(await screen.findByText("21")).toBeTruthy();
+    expect(screen.getByRole("list").className).toContain("overflow-y-auto");
+    for (const item of screen.getAllByRole("listitem")) {
+      expect(item.className).toContain("shrink-0");
+    }
     expect(screen.getByText("20")).toBeTruthy();
     expect(screen.getAllByText(shiftReportMessages.dateMonthShort(new Date(2026, 10, 21)))).toHaveLength(2);
     expect(screen.getByText("Анна")).toBeTruthy();

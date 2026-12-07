@@ -100,19 +100,19 @@ export function ShiftReportList({
   }, [api, carId, carsApi]);
 
   return (
-    <div className="flex flex-col gap-4">
-      {plate ? <p className="font-sans text-body tracking-body text-foreground">{plate}</p> : null}
-      <Link to={paths.shiftReportCreate} params={{ carId }} className={createLinkClassName}>
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+      {plate ? <p className="shrink-0 font-sans text-body tracking-body text-foreground">{plate}</p> : null}
+      <Link to={paths.shiftReportCreate} params={{ carId }} className={`shrink-0 ${createLinkClassName}`}>
         {shiftReportMessages.create}
       </Link>
-      <ul className="flex flex-col gap-3">
+      <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-y-contain">
         {groups.map((group) => {
           const shifts = [group.day, group.night].filter((item): item is ShiftReport => item != null);
 
           return (
             <li
               key={group.dateKey}
-              className="flex min-h-16 items-stretch gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm"
+              className="flex min-h-16 shrink-0 items-stretch gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm"
             >
               <div className="flex shrink-0 items-center gap-3 px-1">
                 <div className="flex w-9 flex-col items-center justify-center">
