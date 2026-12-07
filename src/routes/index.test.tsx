@@ -704,7 +704,9 @@ describe("index route", () => {
       expect(await screen.findByText("Мария Соколова")).toBeTruthy();
       expect(screen.getByText(shiftReportMessages.day)).toBeTruthy();
       expect(screen.getByLabelText(shiftReportMessages.wash)).toBeTruthy();
-      expect(screen.getByText(shiftReportMessages.shiftTotalPreview(11))).toBeTruthy();
+      expect(screen.getAllByText(shiftReportMessages.moneyAmount(11)).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(shiftReportMessages.currency).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("link", { name: shiftReportMessages.open })).toBeNull();
       fireEvent.click(
         await screen.findByRole("link", {
           name: shiftReportMessages.openAria(new Date(2026, 10, 25), "day"),

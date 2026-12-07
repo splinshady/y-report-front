@@ -13,8 +13,31 @@ const monthNamesGenitive = [
   "декабря",
 ] as const;
 
+const monthNamesShort = [
+  "янв",
+  "фев",
+  "мар",
+  "апр",
+  "май",
+  "июн",
+  "июл",
+  "авг",
+  "сен",
+  "окт",
+  "ноя",
+  "дек",
+] as const;
+
 function dateLabel(date: Date): string {
   return `${date.getDate()} ${monthNamesGenitive[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+function dateDay(date: Date): string {
+  return String(date.getDate());
+}
+
+function dateMonthShort(date: Date): string {
+  return monthNamesShort[date.getMonth()];
 }
 
 export const shiftReportMessages = {
@@ -31,11 +54,15 @@ export const shiftReportMessages = {
   cashStart: "Нал начало",
   cashEnd: "Нал конец",
   shiftTotal: "Итого за смену",
-  shiftTotalPreview: (value: number) => `${new Intl.NumberFormat("ru-RU").format(value)} ₽`,
+  currency: "BYN",
+  moneyAmount: (value: number) => new Intl.NumberFormat("ru-RU").format(value),
+  moneySlot: new Intl.NumberFormat("ru-RU").format(15000),
   create: "Создать отчёт",
   open: "Перейти",
   openAria: (date: Date, shift: "day" | "night") =>
     `Перейти: ${dateLabel(date)}, ${shift === "day" ? "День" : "Ночь"}`,
+  dayTotalAria: (date: Date, value: number) =>
+    `Итого за ${dateLabel(date)}: ${new Intl.NumberFormat("ru-RU").format(value)} BYN`,
   fieldError: {
     required: "Заполните поле",
     number: "Введите число",
@@ -50,6 +77,8 @@ export const shiftReportMessages = {
     save: "Не удалось сохранить отчёт",
   },
   dateLabel,
+  dateDay,
+  dateMonthShort,
   summary: (date: Date, shift: "day" | "night") =>
     `${dateLabel(date)}, ${shift === "day" ? "День" : "Ночь"}`,
 } as const;

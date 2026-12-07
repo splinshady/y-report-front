@@ -1,5 +1,36 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "nbrb";
+  src: url("./fonts/nbrb.woff2") format("woff2");
+  font-display: block;
+  unicode-range: U+E901, U+42, U+59, U+4E;
+  -webkit-font-feature-settings: "liga";
+  -moz-font-feature-settings: "liga=1";
+  -moz-font-feature-settings: "liga";
+  -ms-font-feature-settings: "liga" 1;
+}
+
+.nbrb-icon {
+  font-family: "nbrb", serif !important;
+  speak: never;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: normal;
+  font-feature-settings: "liga";
+  -webkit-font-variant-ligatures: discretionary-ligatures;
+  font-variant-ligatures: discretionary-ligatures;
+}
+
+.nbrb-icon-byn::before {
+  content: "\e901";
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @custom-variant hover {
