@@ -14,12 +14,14 @@ export function CarsScreen({
   selectedId,
   onSelect,
   openInSettings = false,
+  layout = "card",
 }: {
   api: CarsApi;
   canManage: boolean;
   selectedId?: string | null;
   onSelect?: (carId: string | null) => void;
   openInSettings?: boolean;
+  layout?: "card" | "header";
 }) {
   const [cars, setCars] = useState<Car[]>([]);
   const [draftPlate, setDraftPlate] = useState("");
@@ -97,7 +99,13 @@ export function CarsScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div
+        className={
+          layout === "header"
+            ? "flex gap-2 overflow-x-auto pb-1"
+            : "grid grid-cols-1 gap-3 sm:grid-cols-2"
+        }
+      >
         {cars.map((car) =>
           openInSettings ? (
             <CarCardLink key={car.id} plate={car.plate} photoUrl={photoUrls[car.id]} carId={car.id} />
@@ -107,6 +115,7 @@ export function CarsScreen({
               plate={car.plate}
               photoUrl={photoUrls[car.id]}
               selected={selectedId === car.id}
+              layout={layout}
               aria-pressed={selectedId === car.id}
               onClick={() => onSelect?.(car.id)}
             />

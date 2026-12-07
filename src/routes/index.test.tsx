@@ -519,6 +519,11 @@ describe("index route", () => {
     expect(screen.queryByRole("heading", { name: reportsMessages.title })).toBeNull();
     cleanup();
 
+    const carSchedule = await renderPath(paths.carSchedule.replace("$carId", "car-1"));
+    expect(carSchedule.state.location.pathname).toBe(paths.home);
+    expect(document.querySelector("[data-slot=calendar]")).toBeNull();
+    cleanup();
+
     const shiftReport = await renderPath(paths.carReports.replace("$carId", "car-1"));
     expect(shiftReport.state.location.pathname).toBe(paths.home);
     expect(screen.queryByRole("link", { name: shiftReportMessages.create })).toBeNull();
@@ -746,12 +751,12 @@ describe("index route", () => {
     expect(screen.queryByRole("button", { name: shiftReportMessages.create })).toBeNull();
   });
 
-  it("расписание показывает список машин и календарь только после выбора", async () => {
+  it("клик по машине открывает её страницу расписания", async () => {
     sessionState.current = sessionUser;
     taxiParkState.membership.current = ownerMembership;
     carsState.current = [{ id: "car-1", plate: "А001АА77", hasPhoto: false }];
 
-    await renderPath(paths.schedule);
+    const router = await renderPath(paths.schedule);
     expect(await screen.findByRole("heading", { name: scheduleMessages.title })).toBeTruthy();
     expect(screen.getAllByRole("heading", { name: scheduleMessages.title })).toHaveLength(1);
     expect(document.querySelector("[data-slot=calendar]")).toBeNull();
@@ -759,10 +764,14 @@ describe("index route", () => {
     expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "А001АА77" }));
+    await router.load();
+
+    expect(router.state.location.pathname).toBe(paths.carSchedule.replace("$carId", "car-1"));
     expect(document.querySelector("[data-slot=calendar]")).toBeTruthy();
     expect(await screen.findByRole("heading", { name: scheduleMessages.titleForCar("А001АА77") })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: scheduleMessages.titleForCar("А001АА77") })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^А001АА77$/ })).toBeNull();
     expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
     expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
-    expect(screen.getByRole("button", { name: "А001АА77" }).getAttribute("aria-pressed")).toBe("true");
   });
 });

@@ -106,14 +106,15 @@ async function renderSchedule(
   api: ScheduleApi = createMemoryApi(),
   canApprove = true,
   carsApi: CarsApi = createMemoryCars(),
-  selectCar = true,
+  carId = defaultCarId,
 ) {
-  render(
+  const view = render(
     <SchedulePage
       today={today}
       api={api}
       carsApi={carsApi}
       canApprove={canApprove}
+      carId={carId}
     />,
   );
   await act(async () => {
@@ -121,14 +122,7 @@ async function renderSchedule(
       await Promise.resolve();
     }
   });
-  if (selectCar) {
-    fireEvent.click(screen.getByRole("button", { name: defaultPlate }));
-    await act(async () => {
-      for (let step = 0; step < 8; step += 1) {
-        await Promise.resolve();
-      }
-    });
-  }
+  return view;
 }
 
 async function settle() {
@@ -704,19 +698,20 @@ describe("SchedulePage", () => {
       { id: "car-1", plate: firstPlate, hasPhoto: false },
       { id: "car-2", plate: secondPlate, hasPhoto: false },
     ]);
-    await renderSchedule(api, true, carsApi, false);
+    const props = {
+      today,
+      api,
+      carsApi,
+      canApprove: true,
+    };
+    const { rerender } = await renderSchedule(api, true, carsApi, "car-1");
 
-    expect(screen.getAllByRole("heading", { name: scheduleMessages.title })).toHaveLength(1);
-    expect(document.querySelector("[data-slot=calendar]")).toBeNull();
-    expect(screen.queryByRole("button", { name: carsMessages.addCar })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: firstPlate }));
-    await settle();
     expect(screen.getByRole("heading", { name: scheduleMessages.titleForCar(firstPlate) })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: secondPlate })).toBeNull();
     fireEvent.click(dayButton(today));
     expect(dayButton(today).className).toContain("bg-tile-blue");
 
-    fireEvent.click(screen.getByRole("button", { name: secondPlate }));
+    rerender(<SchedulePage {...props} carId="car-2" />);
     await settle();
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
     expect(screen.queryByText(scheduleMessages.requestLine(today, "day"))).toBeNull();
@@ -726,12 +721,12 @@ describe("SchedulePage", () => {
     await settle();
     expect(screen.getByText(scheduleMessages.requestLine(today, "day"))).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: firstPlate }));
+    rerender(<SchedulePage {...props} carId="car-1" />);
     await settle();
     expect(screen.queryByText(scheduleMessages.requestLine(today, "day"))).toBeNull();
     expect(dayButton(today).className).not.toContain("bg-tile-sage");
 
-    fireEvent.click(screen.getByRole("button", { name: secondPlate }));
+    rerender(<SchedulePage {...props} carId="car-2" />);
     await settle();
     expect(screen.getByText(scheduleMessages.requestLine(today, "day"))).toBeTruthy();
     expect(dayButton(today).className).toContain("bg-tile-sage");

@@ -64,14 +64,41 @@ function HomePage() {
 }
 
 function ScheduleRoute() {
-  const { membership } = scheduleRoute.useRouteContext();
+  const router = useRouter();
+
+  return (
+    <>
+      <PageTitle>{scheduleMessages.title}</PageTitle>
+      <div className="mt-6">
+        <CarsScreen
+          api={carsApi}
+          canManage={false}
+          selectedId={null}
+          onSelect={(carId) => {
+            if (!carId) {
+              return;
+            }
+
+            void router.navigate({ to: paths.carSchedule, params: { carId } });
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+function CarScheduleRoute() {
+  const { carId } = carScheduleRoute.useParams();
+  const { membership } = carScheduleRoute.useRouteContext();
   const owner = membership?.role === "owner";
+
   return (
     <SchedulePage
       today={new Date()}
       api={scheduleApi}
       carsApi={carsApi}
       canApprove={owner}
+      carId={carId}
     />
   );
 }
@@ -347,6 +374,15 @@ const scheduleRoute = createRoute({
   component: ScheduleRoute,
 });
 
+const carScheduleRoute = createRoute({
+  getParentRoute: () => navLayoutRoute,
+  path: paths.carSchedule,
+  beforeLoad: ({ context }) => {
+    requireMembership(context);
+  },
+  component: CarScheduleRoute,
+});
+
 const reportsRoute = createRoute({
   getParentRoute: () => navLayoutRoute,
   path: paths.reports,
@@ -447,6 +483,7 @@ export const routeTree = rootRoute.addChildren([
   navLayoutRoute.addChildren([
     indexRoute,
     scheduleRoute,
+    carScheduleRoute,
     reportsRoute,
     carReportsRoute,
     shiftReportCreateRoute,

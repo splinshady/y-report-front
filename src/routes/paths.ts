@@ -1,6 +1,7 @@
 export const paths = {
   home: "/",
   schedule: "/schedule",
+  carSchedule: "/schedule/$carId",
   reports: "/reports",
   carReports: "/reports/$carId",
   shiftReportCreate: "/reports/$carId/new",

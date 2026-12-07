@@ -1,10 +1,9 @@
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { CarFrontIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
 import { Calendar } from "../../components/ui/calendar";
 import { PageTitle } from "../../components/ui/type";
 import { type CarsApi } from "../cars/api";
-import { CarsScreen } from "../cars/cars-screen";
 import { ShiftSwitch } from "../../components/shift-switch";
 import { filledControlClassName, quietControlClassName } from "../../lib/interactive";
 import { type ScheduleApi, type ScheduleRequest } from "./api";
@@ -381,11 +380,13 @@ export function SchedulePage({
   api,
   carsApi,
   canApprove,
+  carId,
 }: {
   today: Date;
   api: ScheduleApi;
   carsApi: CarsApi;
   canApprove: boolean;
+  carId: string;
 }) {
   const months = openMonths(today);
   const [visibleMonth, setVisibleMonth] = useState<CalendarMonth>(months[0]);
@@ -395,8 +396,9 @@ export function SchedulePage({
   const [serverRequests, setServerRequests] = useState<ScheduleRequest[]>([]);
   const [groups, setGroups] = useState<DraftGroup[]>([]);
   const [saving, setSaving] = useState(false);
-  const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
+  const selectedCarId = carId;
   const [selectedPlate, setSelectedPlate] = useState<string | null>(null);
+  const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const loadId = useRef(0);
   const requestItems = useRef<Record<string, HTMLLIElement | null>>({});
@@ -416,19 +418,36 @@ export function SchedulePage({
   useEffect(() => {
     if (!selectedCarId) {
       setSelectedPlate(null);
+      setSelectedPhotoUrl(null);
       return;
     }
 
     let active = true;
-    void carsApi.list().then((cars) => {
+    let created: string | null = null;
+    void (async () => {
+      const cars = await carsApi.list();
+      const car = cars.find((item) => item.id === selectedCarId);
       if (!active) {
         return;
       }
-      setSelectedPlate(cars.find((car) => car.id === selectedCarId)?.plate ?? null);
-    });
+      setSelectedPlate(car?.plate ?? null);
+      if (!car?.hasPhoto) {
+        setSelectedPhotoUrl(null);
+        return;
+      }
+      const blob = await carsApi.readPhoto(car.id);
+      if (!blob || !active) {
+        return;
+      }
+      created = URL.createObjectURL(blob);
+      setSelectedPhotoUrl(created);
+    })();
 
     return () => {
       active = false;
+      if (created) {
+        URL.revokeObjectURL(created);
+      }
     };
   }, [carsApi, selectedCarId]);
 
@@ -647,13 +666,22 @@ export function SchedulePage({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col font-sans">
-      <PageTitle>
-        {selectedPlate ? scheduleMessages.titleForCar(selectedPlate) : scheduleMessages.title}
-      </PageTitle>
-      <div className="mt-6 shrink-0">
-        <CarsScreen api={carsApi} canManage={false} selectedId={selectedCarId} onSelect={setSelectedCarId} />
-      </div>
-      {selectedCarId ? (
+      {selectedPlate ? (
+        <div className="flex max-w-full items-center gap-3">
+          <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+            {selectedPhotoUrl ? (
+              <img src={selectedPhotoUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <span className="flex size-full items-center justify-center">
+                <CarFrontIcon className="size-5 text-muted-foreground/70" aria-hidden />
+              </span>
+            )}
+          </span>
+          <PageTitle>{scheduleMessages.titleForCar(selectedPlate)}</PageTitle>
+        </div>
+      ) : (
+        <PageTitle>{scheduleMessages.title}</PageTitle>
+      )}
       <div className="mt-6 flex min-h-0 w-full flex-1 flex-col gap-8 overflow-y-auto md:flex-row md:items-stretch md:overflow-hidden">
         <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 md:overflow-y-auto">
           <div className="flex flex-wrap items-center gap-3">
@@ -843,7 +871,6 @@ export function SchedulePage({
           })}
         </ul>
       </div>
-      ) : null}
     </section>
   );
 }
