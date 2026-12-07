@@ -46,16 +46,39 @@ function zeroValues(): Record<FieldKey, string> {
   };
 }
 
+function previousReport(partial: Pick<ShiftReport, "date" | "shift"> & Partial<ShiftReport>): ShiftReport {
+  return {
+    id: "report-prev",
+    carId,
+    mileageStart: 1,
+    mileageEnd: 120.5,
+    cashless: 0,
+    cash: 0,
+    discount: 0,
+    tip: 0,
+    wash: 0,
+    lineTime: 0,
+    cashStart: 3,
+    cashEnd: 40,
+    shiftTotal: 0,
+    driver: { name: "Анна", image: null },
+    ...partial,
+  };
+}
+
 function createMemoryApi(options?: {
   failure?: { fields?: ShiftReportFieldErrors; form?: Exclude<ShiftReportFormError, "save"> | null };
+  reports?: ShiftReport[];
 }) {
   const calls = { create: 0 };
   let lastInput: ShiftReportInput | null = null;
   let stored: ShiftReport | null = null;
+  const initialReports = options?.reports ?? [];
 
   const api: ShiftReportApi = {
     async list() {
-      return stored ? [stored] : [];
+      const saved = stored ? [stored] : [];
+      return [...initialReports.filter((report) => report.id !== stored?.id), ...saved];
     },
     async readById(reportId) {
       return stored?.id === reportId ? stored : null;
@@ -88,6 +111,7 @@ function createMemoryApi(options?: {
         cashStart: input.cashStart,
         cashEnd: input.cashEnd,
         shiftTotal: input.shiftTotal,
+        driver: { name: "Анна", image: null },
       };
       return stored;
     },
@@ -127,13 +151,17 @@ function chooseFiles(count: number) {
   }
 }
 
+function numberField(name: string) {
+  return screen.getByRole("spinbutton", { name });
+}
+
 function fillNumbers(values: Partial<Record<FieldKey, string>>) {
   for (const key of Object.keys(values) as FieldKey[]) {
     const value = values[key];
-    if (value == null) {
+    if (value == null || key === "shiftTotal") {
       continue;
     }
-    fireEvent.change(screen.getByRole("textbox", { name: fieldLabels[key] }), { target: { value } });
+    fireEvent.change(numberField(fieldLabels[key]), { target: { value } });
   }
 }
 
@@ -154,9 +182,11 @@ describe("shift report page", () => {
     expect(screen.getByRole("button", { name: shiftReportMessages.create }).className).toContain("min-h-touch");
     expect(fileInputs()).toHaveLength(4);
     expect(document.querySelectorAll('[data-slot="attachment"]')).toHaveLength(4);
-    expect(screen.getByRole("textbox", { name: shiftReportMessages.mileageStart }).className).toContain(
-      "min-h-touch",
-    );
+    const mileageStart = numberField(shiftReportMessages.mileageStart);
+    expect(mileageStart.className).toContain("min-h-touch");
+    expect(mileageStart.getAttribute("type")).toBe("number");
+    expect(numberField(shiftReportMessages.shiftTotal).hasAttribute("readonly")).toBe(true);
+    expect((document.querySelector('input[type="date"]') as HTMLInputElement).type).toBe("date");
   });
 
   it("пустое поле и неполное фото не создают отчёт", async () => {
@@ -167,7 +197,7 @@ describe("shift report page", () => {
     fillNumbers({ ...zeroValues(), mileageStart: "" });
     chooseFiles(4);
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
-    const mileageStart = screen.getByRole("textbox", { name: shiftReportMessages.mileageStart });
+    const mileageStart = numberField(shiftReportMessages.mileageStart);
     expect(memory.calls.create).toBe(0);
     expect(mileageStart.getAttribute("aria-invalid")).toBe("true");
     expect(mileageStart.className).toContain("border-destructive");
@@ -185,23 +215,18 @@ describe("shift report page", () => {
     expect(screen.getAllByText(shiftReportMessages.photoMissing).length).toBeGreaterThan(0);
   });
 
-  it("нечисло подсвечивается и правится без повторной отправки", async () => {
+  it("текст в числовое поле не попадает", async () => {
     const memory = createMemoryApi();
     renderPage(memory.api);
     await screen.findByText(plate);
 
-    fillNumbers({ ...zeroValues(), cash: "нет" });
-    chooseFiles(4);
-    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+    fillNumbers(zeroValues());
+    const cash = numberField(shiftReportMessages.cash);
+    fireEvent.change(cash, { target: { value: "нет" } });
+    expect((cash as HTMLInputElement).value).not.toMatch(/нет/);
 
-    const cash = screen.getByRole("textbox", { name: shiftReportMessages.cash });
-    expect(memory.calls.create).toBe(0);
-    expect(cash.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText(shiftReportMessages.fieldError.number)).toBeTruthy();
-
-    fireEvent.change(cash, { target: { value: "20" } });
-    expect(cash.getAttribute("aria-invalid")).toBe("false");
-    expect(screen.queryByText(shiftReportMessages.fieldError.number)).toBeNull();
+    fireEvent.change(cash, { target: { value: "20.5" } });
+    expect((cash as HTMLInputElement).value).toBe("20.5");
   });
 
   it("ошибка поля с сервера подсвечивает это поле", async () => {
@@ -213,7 +238,7 @@ describe("shift report page", () => {
     chooseFiles(4);
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
 
-    const cash = await screen.findByRole("textbox", { name: shiftReportMessages.cash });
+    const cash = await screen.findByRole("spinbutton", { name: shiftReportMessages.cash });
     await waitFor(() => {
       expect(memory.calls.create).toBe(1);
     });
@@ -254,7 +279,15 @@ describe("shift report page", () => {
     await screen.findByText(plate);
     expect(document.querySelector("dl")).toBeNull();
 
-    fillNumbers({ ...zeroValues(), mileageEnd: "-1.5", shiftTotal: "7" });
+    fillNumbers({
+      ...zeroValues(),
+      mileageEnd: "-1.5",
+      cashless: "3",
+      cash: "2",
+      discount: "1",
+      tip: "1",
+    });
+    expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("7");
     chooseFiles(4);
     fireEvent.click(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` }));
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
@@ -288,5 +321,56 @@ describe("shift report page", () => {
     expect(screen.queryByText(shiftReportMessages.fieldError.date)).toBeNull();
     expect(screen.getByRole("alert").textContent).toBe(shiftReportMessages.formError.shift);
     expect(date.className).toContain("border-destructive");
+  });
+
+  it("предзаполняет пробег и нал из конца предыдущего отчёта", async () => {
+    const memory = createMemoryApi({
+      reports: [
+        previousReport({ id: "older", date: "2026-11-23", shift: "night", mileageEnd: 10, cashEnd: 4 }),
+        previousReport({ date: "2026-11-24", shift: "night", mileageEnd: 120.5, cashEnd: 40 }),
+        previousReport({ id: "later", date: "2026-11-26", shift: "day", mileageEnd: 500, cashEnd: 90 }),
+        previousReport({ id: "same-day-night", date: "2026-11-25", shift: "night", mileageEnd: 200, cashEnd: 70 }),
+      ],
+    });
+    renderPage(memory.api);
+
+    await waitFor(() => {
+      expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("120.5");
+      expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("40");
+    });
+
+    fireEvent.change(numberField(shiftReportMessages.mileageStart), { target: { value: "5" } });
+    const date = document.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(date, { target: { value: "2026-11-20" } });
+
+    await waitFor(() => {
+      expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("5");
+      expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("");
+    });
+  });
+
+  it("для ночной смены берёт дневной отчёт того же дня", async () => {
+    const memory = createMemoryApi({
+      reports: [previousReport({ date: "2026-11-25", shift: "day", mileageEnd: 80, cashEnd: 15 })],
+    });
+    renderPage(memory.api);
+    await screen.findByText(plate);
+
+    fireEvent.click(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` }));
+
+    await waitFor(() => {
+      expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("80");
+      expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("15");
+    });
+  });
+
+  it("итог за смену складывает б/н, нал, скидку и чай", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByText(plate);
+
+    expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("0");
+    fillNumbers({ cashless: "10", cash: "2.5", discount: "1", tip: "0.5", wash: "100" });
+    expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("14");
   });
 });

@@ -5,26 +5,35 @@ import { FieldLabel } from "../../components/ui/field-label";
 import { FileAttachment } from "../../components/ui/file-attachment";
 import { Input } from "../../components/ui/input";
 import { type CarsApi } from "../cars/api";
-import { ShiftReportRequestError, type ShiftReportApi, type ShiftReportPhotoFile, type ShiftReportShift } from "./api";
 import {
+  ShiftReportRequestError,
+  type ShiftReport,
+  type ShiftReportApi,
+  type ShiftReportPhotoFile,
+  type ShiftReportShift,
+} from "./api";
+import {
+  acceptShiftReportNumber,
   firstShiftReportField,
   shiftReportDateKey,
+  shiftReportEntryKeys,
   shiftReportFieldErrors,
-  shiftReportNumberKeys,
+  type ShiftReportEntryKey,
   type ShiftReportField,
   type ShiftReportFieldCode,
   type ShiftReportFieldErrors,
   type ShiftReportFormError,
-  type ShiftReportNumberKey,
 } from "./field-errors";
 import { shiftReportMessages } from "./messages";
+import { previousShiftReport } from "./previous-report";
+import { shiftReportTotal } from "./shift-total";
 
-const numberFields = shiftReportNumberKeys.map((key) => ({
+const numberFields = shiftReportEntryKeys.map((key) => ({
   key,
   label: shiftReportMessages[key],
 }));
 
-const emptyNumbers: Record<ShiftReportNumberKey, string> = {
+const emptyNumbers: Record<ShiftReportEntryKey, string> = {
   mileageStart: "",
   mileageEnd: "",
   cashless: "",
@@ -35,8 +44,9 @@ const emptyNumbers: Record<ShiftReportNumberKey, string> = {
   lineTime: "",
   cashStart: "",
   cashEnd: "",
-  shiftTotal: "",
 };
+
+const untouchedStart = { mileageStart: false, cashStart: false };
 
 const photoSlots = [1, 2, 3, 4] as const;
 
@@ -111,6 +121,8 @@ export function ShiftReportPage({
   const [date, setDate] = useState(() => shiftReportDateKey(today));
   const [shift, setShift] = useState<ShiftReportShift>("day");
   const [numbers, setNumbers] = useState(emptyNumbers);
+  const [reports, setReports] = useState<ShiftReport[]>([]);
+  const [touchedStart, setTouchedStart] = useState(untouchedStart);
   const [photoFiles, setPhotoFiles] = useState<[File | null, File | null, File | null, File | null]>([
     null,
     null,
@@ -123,6 +135,7 @@ export function ShiftReportPage({
   const [formError, setFormError] = useState<ShiftReportFormError | null>(null);
   const [saving, setSaving] = useState(false);
   const visibleDate = calendarDate(date);
+  const total = shiftReportTotal(numbers);
   const shownErrors: ShiftReportFieldErrors = attempted ? { ...clientErrors, ...serverErrors } : serverErrors;
   const shiftRejected = formError === "shift" || formError === "duplicate";
 
@@ -142,9 +155,49 @@ export function ShiftReportPage({
     };
   }, [carId, carsApi]);
 
+  useEffect(() => {
+    let active = true;
+    setReports([]);
+    setNumbers(emptyNumbers);
+    setTouchedStart(untouchedStart);
+    void api
+      .list(carId)
+      .then((list) => {
+        if (active) {
+          setReports(list.filter((report) => report.carId === carId));
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [api, carId]);
+
+  useEffect(() => {
+    const previous = previousShiftReport(reports, date, shift);
+    setNumbers((current) => {
+      const mileageStart = touchedStart.mileageStart
+        ? current.mileageStart
+        : previous
+          ? String(previous.mileageEnd)
+          : "";
+      const cashStart = touchedStart.cashStart
+        ? current.cashStart
+        : previous
+          ? String(previous.cashEnd)
+          : "";
+      if (mileageStart === current.mileageStart && cashStart === current.cashStart) {
+        return current;
+      }
+
+      return { ...current, mileageStart, cashStart };
+    });
+  }, [date, reports, shift, touchedStart]);
+
   function errorsFor(
     nextDate: string,
-    nextNumbers: Record<ShiftReportNumberKey, string>,
+    nextNumbers: Record<ShiftReportEntryKey, string>,
     nextPhotos: readonly (File | null)[],
   ) {
     return shiftReportFieldErrors({
@@ -156,7 +209,7 @@ export function ShiftReportPage({
 
   function publishClientErrors(
     nextDate: string,
-    nextNumbers: Record<ShiftReportNumberKey, string>,
+    nextNumbers: Record<ShiftReportEntryKey, string>,
     nextPhotos: readonly (File | null)[],
   ) {
     if (!attempted) {
@@ -191,7 +244,7 @@ export function ShiftReportPage({
     const lineTime = parsedNumber(numbers.lineTime);
     const cashStart = parsedNumber(numbers.cashStart);
     const cashEnd = parsedNumber(numbers.cashEnd);
-    const shiftTotal = parsedNumber(numbers.shiftTotal);
+    const shiftTotal = shiftReportTotal(numbers);
     const [first, second, third, fourth] = photoFiles;
     if (
       mileageStart == null ||
@@ -204,7 +257,6 @@ export function ShiftReportPage({
       lineTime == null ||
       cashStart == null ||
       cashEnd == null ||
-      shiftTotal == null ||
       !first ||
       !second ||
       !third ||
@@ -256,7 +308,7 @@ export function ShiftReportPage({
     }
   }
 
-  function numberError(key: ShiftReportNumberKey): ShiftReportFieldCode | null {
+  function numberError(key: ShiftReportEntryKey): ShiftReportFieldCode | null {
     return shownErrors[key] ?? null;
   }
 
@@ -316,13 +368,27 @@ export function ShiftReportPage({
               <FieldLabel htmlFor={fieldId(field.key)}>{field.label}</FieldLabel>
               <Input
                 id={fieldId(field.key)}
-                value={numbers[field.key]}
+                type="number"
                 inputMode="decimal"
+                step="any"
+                value={numbers[field.key]}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? `${fieldId(field.key)}-error` : undefined}
+                onKeyDown={(event) => {
+                  if (event.key === "e" || event.key === "E" || event.key === "+") {
+                    event.preventDefault();
+                  }
+                }}
                 onChange={(event) => {
-                  const nextNumbers = { ...numbers, [field.key]: event.target.value };
+                  const accepted = acceptShiftReportNumber(event.target.value);
+                  if (accepted == null) {
+                    return;
+                  }
+                  const nextNumbers = { ...numbers, [field.key]: accepted };
                   setNumbers(nextNumbers);
+                  if (field.key === "mileageStart" || field.key === "cashStart") {
+                    setTouchedStart((current) => ({ ...current, [field.key]: true }));
+                  }
                   setServerErrors((current) => withoutField(current, field.key));
                   setFormError(null);
                   publishClientErrors(date, nextNumbers, photoFiles);
@@ -337,6 +403,24 @@ export function ShiftReportPage({
             </div>
           );
         })}
+        <div className="grid min-w-0 gap-1.5">
+          <FieldLabel htmlFor={fieldId("shiftTotal")}>{shiftReportMessages.shiftTotal}</FieldLabel>
+          <Input
+            id={fieldId("shiftTotal")}
+            type="number"
+            inputMode="decimal"
+            readOnly
+            value={String(total)}
+            aria-invalid={Boolean(shownErrors.shiftTotal)}
+            aria-describedby={shownErrors.shiftTotal ? `${fieldId("shiftTotal")}-error` : undefined}
+            className={controlClass(Boolean(shownErrors.shiftTotal))}
+          />
+          {shownErrors.shiftTotal ? (
+            <p id={`${fieldId("shiftTotal")}-error`} className="font-sans text-sm text-destructive">
+              {shiftReportMessages.fieldError[shownErrors.shiftTotal]}
+            </p>
+          ) : null}
+        </div>
         </div>
         <div className="grid grid-cols-1 gap-3">
         {photoSlots.map((slot, index) => {

@@ -315,19 +315,19 @@ describe("index route", () => {
     }
   });
 
-  it("переключатель темы есть в меню, настройках и аккаунте", async () => {
+  it("переключатель темы есть в настройках и аккаунте, но не в меню", async () => {
     sessionState.current = sessionUser;
 
     await renderPath(paths.home);
-    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
+    expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
 
     cleanup();
     await renderPath(paths.settings);
-    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
 
     cleanup();
     await renderPath(paths.account);
-    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
   });
 
   it("аватар справа в меню ведёт в аккаунт", async () => {
@@ -738,10 +738,13 @@ describe("index route", () => {
     const reports = await renderPath(paths.shiftReportCreate.replace("$carId", "car-2"));
     expect(await screen.findByText("В002ВВ77")).toBeTruthy();
 
-    for (const field of screen.getAllByRole("textbox")) {
+    for (const field of screen.getAllByRole("spinbutton")) {
+      if (field.hasAttribute("readonly")) {
+        continue;
+      }
       fireEvent.change(field, { target: { value: "0" } });
     }
-    fireEvent.change(screen.getByRole("textbox", { name: shiftReportMessages.shiftTotal }), {
+    fireEvent.change(screen.getByRole("spinbutton", { name: shiftReportMessages.cashless }), {
       target: { value: "7" },
     });
     const files = [...document.querySelectorAll('input[type="file"]')] as HTMLInputElement[];
@@ -755,7 +758,11 @@ describe("index route", () => {
     expect(reports.state.location.pathname).toBe(
       paths.shiftReportView.replace("$carId", "car-2").replace("$reportId", "report-created"),
     );
-    expect(await screen.findByText("7")).toBeTruthy();
+    const totalLabel = await screen.findByText(shiftReportMessages.shiftTotal);
+    expect(totalLabel.closest("div")?.parentElement?.textContent).toContain("7");
+    fireEvent.click(screen.getByRole("link", { name: shiftReportMessages.back }));
+    await reports.load();
+    expect(reports.state.location.pathname).toBe(paths.carReports.replace("$carId", "car-2"));
     expect(screen.queryByRole("button", { name: shiftReportMessages.create })).toBeNull();
   });
 

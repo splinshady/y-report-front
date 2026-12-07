@@ -1,4 +1,4 @@
-export const shiftReportNumberKeys = [
+export const shiftReportEntryKeys = [
   "mileageStart",
   "mileageEnd",
   "cashless",
@@ -9,10 +9,24 @@ export const shiftReportNumberKeys = [
   "lineTime",
   "cashStart",
   "cashEnd",
-  "shiftTotal",
 ] as const;
 
+export const shiftReportNumberKeys = [...shiftReportEntryKeys, "shiftTotal"] as const;
+
+const shiftReportNumberDraft = /^-?\d*\.?\d*$/;
+
+export function acceptShiftReportNumber(value: string): string | null {
+  const normalized = value.replaceAll(",", ".");
+  if (!shiftReportNumberDraft.test(normalized)) {
+    return null;
+  }
+
+  return normalized;
+}
+
 export const shiftReportPhotoKeys = ["photo1", "photo2", "photo3", "photo4"] as const;
+
+export type ShiftReportEntryKey = (typeof shiftReportEntryKeys)[number];
 
 export type ShiftReportNumberKey = (typeof shiftReportNumberKeys)[number];
 
@@ -47,7 +61,7 @@ export function isShiftReportDateAllowed(value: string): boolean {
 
 export function shiftReportFieldErrors(input: {
   date: string;
-  numbers: Record<ShiftReportNumberKey, string>;
+  numbers: Record<ShiftReportEntryKey, string>;
   photos: readonly (File | null)[];
 }): ShiftReportFieldErrors {
   const fields: ShiftReportFieldErrors = {};
@@ -58,7 +72,7 @@ export function shiftReportFieldErrors(input: {
     fields.date = "date";
   }
 
-  for (const key of shiftReportNumberKeys) {
+  for (const key of shiftReportEntryKeys) {
     const value = input.numbers[key].trim();
     if (value.length === 0) {
       fields[key] = "required";

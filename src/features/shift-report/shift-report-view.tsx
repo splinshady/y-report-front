@@ -1,21 +1,24 @@
-import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  BadgePercentIcon,
+  BanknoteIcon,
+  ClockIcon,
+  CreditCardIcon,
+  DropletsIcon,
+  GaugeIcon,
+  HandCoinsIcon,
+  RouteIcon,
+  WalletIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { MoneyAmount } from "../../components/ui/belarusian-ruble";
+import { textLinkClassName } from "../../components/ui/type";
+import { cn } from "../../lib/utils";
+import { paths } from "../../routes/paths";
 import { type CarsApi } from "../cars/api";
 import { type ShiftReport, type ShiftReportApi } from "./api";
 import { shiftReportMessages } from "./messages";
-
-const numberFields = [
-  { key: "mileageStart", label: shiftReportMessages.mileageStart },
-  { key: "mileageEnd", label: shiftReportMessages.mileageEnd },
-  { key: "cashless", label: shiftReportMessages.cashless },
-  { key: "cash", label: shiftReportMessages.cash },
-  { key: "discount", label: shiftReportMessages.discount },
-  { key: "tip", label: shiftReportMessages.tip },
-  { key: "wash", label: shiftReportMessages.wash },
-  { key: "lineTime", label: shiftReportMessages.lineTime },
-  { key: "cashStart", label: shiftReportMessages.cashStart },
-  { key: "cashEnd", label: shiftReportMessages.cashEnd },
-  { key: "shiftTotal", label: shiftReportMessages.shiftTotal },
-] as const;
 
 const photoSlots = [1, 2, 3, 4] as const;
 
@@ -34,6 +37,78 @@ function calendarDate(value: string): Date | null {
   }
 
   return date;
+}
+
+function figure(value: number) {
+  return shiftReportMessages.moneyAmount(value);
+}
+
+function money(value: number) {
+  return (
+    <MoneyAmount amount={shiftReportMessages.moneyAmount(value)} currency={shiftReportMessages.currency} />
+  );
+}
+
+function YandexMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex size-5 items-center justify-center rounded-full bg-yandex font-sans text-[0.7rem] font-bold leading-none text-white",
+        className,
+      )}
+      aria-hidden
+    >
+      Я
+    </span>
+  );
+}
+
+function StatTile({
+  label,
+  value,
+  icon: Icon,
+  tone = "muted",
+  prominent = false,
+}: {
+  label: string;
+  value: ReactNode;
+  icon: LucideIcon;
+  tone?: "muted" | "plain";
+  prominent?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col rounded-2xl px-3.5 py-3.5",
+        tone === "plain" ? "bg-background" : "bg-muted",
+        prominent ? "gap-4" : "gap-3",
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <span
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground",
+            tone === "plain" ? "bg-muted" : "bg-background",
+          )}
+        >
+          <Icon className="size-4" aria-hidden />
+        </span>
+        <span className="min-w-0 font-sans text-sm font-medium leading-snug text-foreground">{label}</span>
+      </div>
+      <div
+        className={cn(
+          "font-sans font-semibold tracking-tight text-foreground tabular-nums",
+          prominent ? "text-4xl" : "text-2xl",
+        )}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <h2 className="px-1 font-sans text-sm font-medium text-muted-foreground">{children}</h2>;
 }
 
 export function ShiftReportView({
@@ -114,28 +189,85 @@ export function ShiftReportView({
     return null;
   }
 
+  const shiftLabel = report.shift === "day" ? shiftReportMessages.day : shiftReportMessages.night;
+  const mileageForShift = report.mileageEnd - report.mileageStart;
+
   return (
-    <div className="flex flex-col gap-4">
-      {plate ? <p className="font-sans text-body tracking-body text-foreground">{plate}</p> : null}
-      {visibleDate ? (
-        <p className="font-sans text-body tracking-body text-foreground">{shiftReportMessages.dateLabel(visibleDate)}</p>
-      ) : null}
-      <p className="font-sans text-body tracking-body text-foreground">
-        {report.shift === "day" ? shiftReportMessages.day : shiftReportMessages.night}
-      </p>
-      <dl className="flex flex-col gap-2">
-        {numberFields.map((field) => (
-          <div key={field.key}>
-            <dt className="font-sans text-body tracking-body text-muted-foreground">{field.label}</dt>
-            <dd className="font-sans text-body tracking-body text-foreground">{report[field.key]}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex gap-2">
-        {photoUrls.map((url) => (
-          <img key={url} src={url} alt="" className="size-16 rounded-md object-cover" />
-        ))}
+    <div className="flex flex-col gap-6">
+      <Link
+        to={paths.carReports}
+        params={{ carId }}
+        className={`inline-flex min-h-touch items-center self-start ${textLinkClassName}`}
+      >
+        {shiftReportMessages.back}
+      </Link>
+      <div className="flex flex-col gap-1">
+        {plate ? <p className="font-sans text-lg font-semibold tracking-tight text-foreground">{plate}</p> : null}
+        <p className="font-sans text-sm text-muted-foreground">
+          {visibleDate ? <span>{shiftReportMessages.dateLabel(visibleDate)}</span> : null}
+          {visibleDate ? <span> · </span> : null}
+          <span>{shiftLabel}</span>
+        </p>
       </div>
+
+      <section className="flex flex-col gap-2">
+        <SectionLabel>{shiftReportMessages.onLine}</SectionLabel>
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile label={shiftReportMessages.mileageStart} value={figure(report.mileageStart)} icon={GaugeIcon} />
+          <StatTile label={shiftReportMessages.mileageEnd} value={figure(report.mileageEnd)} icon={GaugeIcon} />
+          <StatTile label={shiftReportMessages.lineTime} value={figure(report.lineTime)} icon={ClockIcon} />
+          <StatTile label={shiftReportMessages.wash} value={figure(report.wash)} icon={DropletsIcon} />
+          <div className="col-span-2">
+            <StatTile
+              label={shiftReportMessages.mileageForShift}
+              value={figure(mileageForShift)}
+              icon={RouteIcon}
+              prominent
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-2 rounded-3xl bg-yandex/10 p-2.5">
+        <div className="flex items-center gap-2 px-1.5 pt-1">
+          <YandexMark />
+          <h2 className="font-sans text-sm font-semibold text-foreground">{shiftReportMessages.yandex}</h2>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile
+            label={shiftReportMessages.cashless}
+            value={money(report.cashless)}
+            icon={CreditCardIcon}
+            tone="plain"
+          />
+          <StatTile label={shiftReportMessages.cash} value={money(report.cash)} icon={BanknoteIcon} tone="plain" />
+          <StatTile
+            label={shiftReportMessages.discount}
+            value={money(report.discount)}
+            icon={BadgePercentIcon}
+            tone="plain"
+          />
+          <StatTile label={shiftReportMessages.tip} value={money(report.tip)} icon={HandCoinsIcon} tone="plain" />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <SectionLabel>{shiftReportMessages.cashSection}</SectionLabel>
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile label={shiftReportMessages.cashStart} value={money(report.cashStart)} icon={WalletIcon} />
+          <StatTile label={shiftReportMessages.cashEnd} value={money(report.cashEnd)} icon={WalletIcon} />
+        </div>
+      </section>
+
+      <StatTile label={shiftReportMessages.shiftTotal} value={money(report.shiftTotal)} icon={BanknoteIcon} prominent />
+
+      {photoUrls.length > 0 ? (
+        <div className="grid grid-cols-4 gap-2">
+          {photoUrls.map((url) => (
+            <img key={url} src={url} alt="" className="aspect-square w-full rounded-xl object-cover" />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
