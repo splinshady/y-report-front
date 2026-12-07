@@ -5,6 +5,7 @@ import {
   Link,
   Outlet,
   redirect,
+  useNavigate,
   useRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
@@ -19,7 +20,9 @@ import { Input } from "../components/ui/input";
 import { SurfaceCard } from "../components/ui/surface-card";
 import { DisplayTitle, PageTitle, textLinkClassName } from "../components/ui/type";
 import { carsApi } from "../features/cars/api";
+import { CarSettingsPage } from "../features/cars/car-settings-page";
 import { CarsScreen } from "../features/cars/cars-screen";
+import { carsMessages } from "../features/cars/messages";
 import { scheduleApi } from "../features/schedule/api";
 import { scheduleMessages } from "../features/schedule/messages";
 import { SchedulePage } from "../features/schedule/schedule-page";
@@ -185,12 +188,33 @@ function ShiftReportViewRoute() {
   return <ShiftReportView carId={carId} reportId={reportId} api={shiftReportApi} carsApi={carsApi} />;
 }
 
+function CarSettingsRoute() {
+  const { carId } = carSettingsRoute.useParams();
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <Link to={paths.settings} className={`inline-flex min-h-touch items-center ${textLinkClassName}`}>
+        {carsMessages.backToSettings}
+      </Link>
+      <div className="mt-4">
+        <CarSettingsPage
+          carId={carId}
+          api={carsApi}
+          onDeleted={() => {
+            void navigate({ to: paths.settings });
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
 function SettingsPage() {
   const { membership } = settingsRoute.useRouteContext();
   const router = useRouter();
   const [parkName, setParkName] = useState("");
   const [inviteId, setInviteId] = useState("");
-  const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
 
   async function submitPark() {
     const trimmed = parkName.trim();
@@ -264,7 +288,7 @@ function SettingsPage() {
             </div>
             <Button type="submit">{settingsMessages.invite}</Button>
           </form>
-          <CarsScreen api={carsApi} canManage selectedId={selectedCarId} onSelect={setSelectedCarId} />
+          <CarsScreen api={carsApi} canManage openInSettings />
         </div>
       ) : null}
     </>
@@ -373,6 +397,20 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const carSettingsRoute = createRoute({
+  getParentRoute: () => navLayoutRoute,
+  path: paths.carSettings,
+  beforeLoad: ({ context }) => {
+    if (context.membership == null) {
+      throw redirect({ to: paths.home });
+    }
+    if (context.membership.role !== "owner") {
+      throw redirect({ to: paths.settings });
+    }
+  },
+  component: CarSettingsRoute,
+});
+
 const accountRoute = createRoute({
   getParentRoute: () => navLayoutRoute,
   path: paths.account,
@@ -414,6 +452,7 @@ export const routeTree = rootRoute.addChildren([
     shiftReportCreateRoute,
     shiftReportViewRoute,
     settingsRoute,
+    carSettingsRoute,
     accountRoute,
   ]),
   signInRoute,

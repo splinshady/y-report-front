@@ -524,6 +524,11 @@ describe("index route", () => {
     expect(screen.queryByRole("link", { name: shiftReportMessages.create })).toBeNull();
     cleanup();
 
+    const carSettings = await renderPath(paths.carSettings.replace("$carId", "car-1"));
+    expect(carSettings.state.location.pathname).toBe(paths.home);
+    expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
+    cleanup();
+
     const createReport = await renderPath(paths.shiftReportCreate.replace("$carId", "car-1"));
     expect(createReport.state.location.pathname).toBe(paths.home);
     expect(screen.queryByRole("button", { name: shiftReportMessages.create })).toBeNull();
@@ -580,6 +585,35 @@ describe("index route", () => {
     expect(screen.getByRole("button", { name: carsMessages.addCar })).toBeTruthy();
     expect(screen.queryByRole("button", { name: settingsMessages.createPark })).toBeNull();
     expect(screen.queryByRole("textbox", { name: settingsMessages.parkName })).toBeNull();
+  });
+
+  it("клик по машине в настройках открывает её страницу", async () => {
+    sessionState.current = sessionUser;
+    taxiParkState.membership.current = ownerMembership;
+    carsState.current = [{ id: "car-1", plate: "А001АА77", hasPhoto: false }];
+
+    const router = await renderPath(paths.settings);
+    fireEvent.click(await screen.findByRole("link", { name: "А001АА77" }));
+    await router.load();
+
+    expect(router.state.location.pathname).toBe(paths.carSettings.replace("$carId", "car-1"));
+    expect(await screen.findByRole("heading", { name: "А001АА77" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: carsMessages.backToSettings })).toBeTruthy();
+    expect(screen.getByRole("button", { name: carsMessages.save })).toBeTruthy();
+    expect(screen.getByRole("button", { name: carsMessages.deleteCar })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: carsMessages.addCar })).toBeNull();
+    expect(screen.queryByRole("button", { name: settingsMessages.invite })).toBeNull();
+  });
+
+  it("работник не открывает страницу машины", async () => {
+    sessionState.current = sessionUser;
+    taxiParkState.membership.current = workerMembership;
+    carsState.current = [{ id: "car-1", plate: "А001АА77", hasPhoto: false }];
+
+    const router = await renderPath(paths.carSettings.replace("$carId", "car-1"));
+    expect(router.state.location.pathname).toBe(paths.settings);
+    expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
+    expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
   });
 
   it("работник видит разделы парка и не видит формы настроек", async () => {

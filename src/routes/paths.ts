@@ -6,6 +6,7 @@ export const paths = {
   shiftReportCreate: "/reports/$carId/new",
   shiftReportView: "/reports/$carId/$reportId",
   settings: "/settings",
+  carSettings: "/settings/$carId",
   account: "/account",
   signIn: "/sign-in",
   signUp: "/sign-up",

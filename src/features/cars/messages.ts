@@ -4,4 +4,5 @@ export const carsMessages = {
   addCar: "Добавить машину",
   save: "Сохранить",
   deleteCar: "Удалить машину",
+  backToSettings: "К настройкам",
 } as const;

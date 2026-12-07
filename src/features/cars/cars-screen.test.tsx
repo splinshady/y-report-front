@@ -1,8 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { attachmentMessages } from "../../messages/attachment";
-import { type Car, type CarPhotoUpdate, type CarsApi } from "./api";
+import { type Car, type CarsApi } from "./api";
 import { CarsScreen } from "./cars-screen";
 import { carsMessages } from "./messages";
 
@@ -11,11 +10,9 @@ const secondPlate = "В222ВВ22";
 
 function createMemoryCars(initial: Car[] = []): {
   api: CarsApi;
-  updates: Array<{ carId: string; plate: string; photo: CarPhotoUpdate }>;
   created: Array<{ plate: string; photo: { contentType: string; data: string } | null }>;
 } {
   let cars = initial.map((car) => ({ ...car }));
-  const updates: Array<{ carId: string; plate: string; photo: CarPhotoUpdate }> = [];
   const created: Array<{ plate: string; photo: { contentType: string; data: string } | null }> = [];
 
   const api: CarsApi = {
@@ -27,7 +24,6 @@ function createMemoryCars(initial: Car[] = []): {
       return { ...car };
     },
     update: async (carId, input) => {
-      updates.push({ carId, plate: input.plate, photo: input.photo });
       const car = cars.find((item) => item.id === carId);
       if (!car) {
         throw new Error("missing");
@@ -53,7 +49,7 @@ function createMemoryCars(initial: Car[] = []): {
     },
   };
 
-  return { api, updates, created };
+  return { api, created };
 }
 
 function Harness({
@@ -118,66 +114,10 @@ describe("CarsScreen", () => {
     expect(screen.getByRole("button", { name: firstPlate })).toBeTruthy();
   });
 
-  it("у выбранной машины сохраняется номер, фото остаётся, заменяется или снимается очисткой", async () => {
-    const memory = createMemoryCars([{ id: "car-1", plate: firstPlate, hasPhoto: true }]);
-    const originalCreate = URL.createObjectURL;
-    const originalRevoke = URL.revokeObjectURL;
-    URL.createObjectURL = () => "blob:car-photo";
-    URL.revokeObjectURL = () => undefined;
-
-    try {
-    await renderCars(memory.api);
-    const carButton = screen.getByRole("button", { name: firstPlate });
-    expect(carButton.querySelector("img")?.getAttribute("src")).toBe("blob:car-photo");
-
-    fireEvent.click(carButton);
-    const editForm = screen.getByRole("form", { name: carsMessages.save });
-    fireEvent.click(within(editForm).getByRole("button", { name: carsMessages.save }));
-    await settle();
-    expect(memory.updates.at(-1)?.photo).toEqual({ state: "keep" });
-    expect(screen.getByRole("button", { name: firstPlate })).toBeTruthy();
-
-    const file = new File(["photo"], "car.png", { type: "image/png" });
-    const editAfterKeep = screen.getByRole("form", { name: carsMessages.save });
-    const photoInput = within(editAfterKeep).getByLabelText(carsMessages.photo);
-    Object.defineProperty(photoInput, "files", { configurable: true, value: [file] });
-    fireEvent.change(photoInput);
-    const plateInput = within(editAfterKeep).getByRole("textbox", { name: carsMessages.plate });
-    fireEvent.change(plateInput, { target: { value: "  В456  " } });
-    fireEvent.click(within(editAfterKeep).getByRole("button", { name: carsMessages.save }));
-    await settle();
-
-    const replaced = memory.updates.at(-1);
-    expect(replaced?.plate).toBe("В456");
-    expect(replaced?.photo.state).toBe("replace");
-    if (replaced?.photo.state === "replace") {
-      expect(replaced.photo.contentType).toBe("image/png");
-      expect(replaced.photo.data.length).toBeGreaterThan(0);
-    }
-    expect(screen.getByRole("button", { name: "В456" })).toBeTruthy();
-
-    const editAfterReplace = screen.getByRole("form", { name: carsMessages.save });
-    fireEvent.click(
-      within(editAfterReplace).getByRole("button", { name: attachmentMessages.remove(carsMessages.photo) }),
-    );
-    fireEvent.click(within(editAfterReplace).getByRole("button", { name: carsMessages.save }));
-    await settle();
-    expect(memory.updates.at(-1)?.photo).toEqual({ state: "remove" });
-    expect(screen.getByRole("button", { name: "В456" }).querySelector("img")).toBeNull();
-    } finally {
-      URL.createObjectURL = originalCreate;
-      URL.revokeObjectURL = originalRevoke;
-    }
-  });
-
-  it("удаление машины убирает её из списка", async () => {
+  it("клик по машине не открывает форму на этом экране", async () => {
     const memory = createMemoryCars([{ id: "car-1", plate: firstPlate, hasPhoto: false }]);
     await renderCars(memory.api);
     fireEvent.click(screen.getByRole("button", { name: firstPlate }));
-    fireEvent.click(screen.getByRole("button", { name: carsMessages.deleteCar }));
-    await settle();
-
-    expect(screen.queryByRole("button", { name: firstPlate })).toBeNull();
     expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
     expect(screen.queryByRole("button", { name: carsMessages.deleteCar })).toBeNull();
     expect(screen.getByRole("button", { name: carsMessages.addCar })).toBeTruthy();
