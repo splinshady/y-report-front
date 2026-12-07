@@ -59,6 +59,12 @@
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --yandex: #fc3f1d;
+  --heat-empty: oklch(0.93 0.004 145);
+  --heat-pale: oklch(0.88 0.09 145);
+  --heat-soft: oklch(0.76 0.13 148);
+  --heat-mid: oklch(0.64 0.15 150);
+  --heat-vivid: oklch(0.46 0.14 152);
+  --heat-gold: oklch(0.8 0.14 88);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -118,6 +124,12 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --yandex: #fc3f1d;
+  --heat-empty: oklch(0.3 0.01 145);
+  --heat-pale: oklch(0.4 0.07 145);
+  --heat-soft: oklch(0.48 0.1 148);
+  --heat-mid: oklch(0.56 0.13 150);
+  --heat-vivid: oklch(0.64 0.15 152);
+  --heat-gold: oklch(0.78 0.14 88);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -173,6 +185,12 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-yandex: var(--yandex);
+  --color-heat-empty: var(--heat-empty);
+  --color-heat-pale: var(--heat-pale);
+  --color-heat-soft: var(--heat-soft);
+  --color-heat-mid: var(--heat-mid);
+  --color-heat-vivid: var(--heat-vivid);
+  --color-heat-gold: var(--heat-gold);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

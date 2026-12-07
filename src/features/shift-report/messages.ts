@@ -58,6 +58,8 @@ export const shiftReportMessages = {
   yandex: "Яндекс",
   cashSection: "Наличные",
   mileageForShift: "Пробег за смену",
+  heatmap: "Итоги смен по дням",
+  weekday: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
   currency: "BYN",
   moneyAmount: (value: number) => new Intl.NumberFormat("ru-RU").format(value),
   moneySlot: new Intl.NumberFormat("ru-RU").format(15000),

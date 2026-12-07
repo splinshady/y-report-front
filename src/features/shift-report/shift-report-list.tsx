@@ -8,6 +8,7 @@ import { controlClassName, filledControlClassName } from "../../lib/interactive"
 import { paths } from "../../routes/paths";
 import { type CarsApi } from "../cars/api";
 import { type ShiftReport, type ShiftReportApi } from "./api";
+import { ContributionMosaic } from "./contribution-mosaic";
 import { dayTotal, groupReportsByDate } from "./group-reports";
 import { shiftReportMessages } from "./messages";
 import { ShiftScene } from "./shift-scene";
@@ -65,10 +66,12 @@ export function ShiftReportList({
   carId,
   api,
   carsApi,
+  today = new Date(),
 }: {
   carId: string;
   api: ShiftReportApi;
   carsApi: Pick<CarsApi, "list" | "readPhoto">;
+  today?: Date;
 }) {
   const [plate, setPlate] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -122,7 +125,7 @@ export function ShiftReportList({
   }, [api, carId, carsApi]);
 
   return (
-    <div className="grid h-full min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 overflow-hidden">
+    <div className="grid h-full min-h-0 w-full min-w-0 flex-1 grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)] gap-4 overflow-hidden">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {plate ? (
@@ -148,6 +151,7 @@ export function ShiftReportList({
           {shiftReportMessages.create}
         </Link>
       </div>
+      <ContributionMosaic reports={reports} today={today} />
       <ul className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-y-contain">
         {groups.map((group) => {
           const shifts = [group.day, group.night].filter((item): item is ShiftReport => item != null);

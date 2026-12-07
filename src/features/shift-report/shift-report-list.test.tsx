@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { type CarsApi } from "../cars/api";
@@ -53,7 +53,9 @@ function apiWith(reports: ShiftReport[]): ShiftReportApi {
 
 function renderList(reports: ShiftReport[]) {
   const rootRoute = createRootRoute({
-    component: () => <ShiftReportList carId={carId} api={apiWith(reports)} carsApi={carsApi} />,
+    component: () => (
+      <ShiftReportList carId={carId} api={apiWith(reports)} carsApi={carsApi} today={new Date(2026, 10, 25)} />
+    ),
   });
   const indexRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -134,7 +136,16 @@ describe("ShiftReportList", () => {
       expect(item.className).toContain("shrink-0");
     }
     expect(screen.getByText("20")).toBeTruthy();
-    expect(screen.getAllByText(shiftReportMessages.dateMonthShort(new Date(2026, 10, 21)))).toHaveLength(2);
+    expect(
+      within(screen.getByRole("list")).getAllByText(shiftReportMessages.dateMonthShort(new Date(2026, 10, 21))),
+    ).toHaveLength(2);
+    const heatScroll = document.querySelector("[data-heat-scroll]");
+    expect(heatScroll?.className).toContain("overflow-x-auto");
+    expect(heatScroll?.className).toContain("scrollbar-none");
+    expect(heatScroll?.className).toContain("min-w-0");
+    expect(screen.queryByText("1400+")).toBeNull();
+    expect(document.querySelector('[data-date="2026-11-21"]')?.getAttribute("data-heat")).toBe("pale");
+    expect(document.querySelector('[data-date="2026-11-19"]')?.getAttribute("data-heat")).toBe("empty");
     expect(screen.getByText("Анна")).toBeTruthy();
     expect(screen.getByText("Борис")).toBeTruthy();
     expect(screen.getByText("Виктор")).toBeTruthy();
