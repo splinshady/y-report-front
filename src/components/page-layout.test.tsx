@@ -17,6 +17,7 @@ describe("PageLayout", () => {
     expect(layout?.className).toContain("flex-1");
     expect(layout?.className).toContain("min-h-0");
     expect(layout?.className).toContain("overflow-y-auto");
+    expect(layout?.className).toContain("py-4");
     expect(layout?.className).toContain(pageGutterClassName);
   });
 
