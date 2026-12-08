@@ -387,6 +387,21 @@ function requestDays(group: DraftGroup) {
     .map(([date, groupShift]) => ({ date, shift: groupShift }));
 }
 
+const monthMinWidth = 7 * 44;
+const overviewWidth = 7 * 40 + 16;
+const chevronWidth = 44 * 2;
+const bandGap = 16;
+
+export function scheduleMonthCount(width: number): number {
+  if (width < 640) {
+    return 1;
+  }
+
+  const monthsWidth = width - overviewWidth - bandGap - chevronWidth;
+  const count = Math.floor((monthsWidth + bandGap) / (monthMinWidth + bandGap));
+  return Math.min(3, Math.max(1, count));
+}
+
 export function SchedulePage({
   today,
   api,
@@ -402,6 +417,8 @@ export function SchedulePage({
 }) {
   const months = openMonths(today);
   const [visibleMonth, setVisibleMonth] = useState<CalendarMonth>(months[0]);
+  const bandRef = useRef<HTMLDivElement>(null);
+  const [monthCount, setMonthCount] = useState(1);
   const [shift, setShift] = useState<Shift>("day");
   const [period, setPeriod] = useState(false);
   const [rangeStartKey, setRangeStartKey] = useState<string | null>(null);
@@ -426,6 +443,25 @@ export function SchedulePage({
     const next = new Date(visibleMonth.year, visibleMonth.monthIndex + offset, 1);
     setVisibleMonth({ year: next.getFullYear(), monthIndex: next.getMonth() });
   }
+
+  useEffect(() => {
+    const node = bandRef.current;
+    if (!node || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const apply = (width: number) => {
+      const next = scheduleMonthCount(width);
+      setMonthCount((current) => (current === next ? current : next));
+    };
+
+    apply(node.getBoundingClientRect().width);
+    const observer = new ResizeObserver((entries) => {
+      apply(entries[0]?.contentRect.width ?? 0);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!selectedCarId) {
@@ -694,8 +730,8 @@ export function SchedulePage({
       ) : (
         <PageTitle>{scheduleMessages.title}</PageTitle>
       )}
-      <div className="mt-6 flex w-full flex-col gap-4">
-        <div className="flex w-full min-w-0 flex-col gap-3">
+      <div className="mt-6 flex w-full flex-col gap-5">
+        <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <ShiftSwitch
               value={shift}
@@ -707,119 +743,117 @@ export function SchedulePage({
               {scheduleMessages.period}
             </button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={actionClassName()}
-              disabled={!hasDraft || saving}
-              onClick={() => void submitRequest()}
+          <button
+            type="button"
+            className={actionClassName()}
+            disabled={!hasDraft || saving}
+            onClick={() => void submitRequest()}
+          >
+            {scheduleMessages.createRequest}
+          </button>
+        </div>
+        <div className="flex w-full flex-col gap-5">
+          <div ref={bandRef} className="flex w-full min-w-0 flex-col items-start gap-4 sm:flex-row sm:flex-nowrap">
+            <div className="flex w-full min-w-0 flex-1 items-start gap-1">
+              <button
+                type="button"
+                className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
+                aria-label={scheduleMessages.previousMonth}
+                onClick={() => showAdjacentMonth(-1)}
+              >
+                <ChevronLeftIcon aria-hidden="true" className="size-5" />
+              </button>
+              <periodHighlight.Provider value={periodValue}>
+                <Calendar
+                  numberOfMonths={monthCount}
+                  className="min-w-0 flex-1 bg-transparent p-0 shadow-none [--cell-size:var(--spacing-touch)]"
+                  showOutsideDays={monthCount === 1}
+                  hideWeekdays
+                  weekStartsOn={1}
+                  month={new Date(visibleMonth.year, visibleMonth.monthIndex, 1)}
+                  onMonthChange={(month) => {
+                    setVisibleMonth({ year: month.getFullYear(), monthIndex: month.getMonth() });
+                  }}
+                  disabled={(date) => !isSelectable(date, today)}
+                  onDayClick={selectDay}
+                  labels={{
+                    labelPrevious: () => scheduleMessages.previousMonth,
+                    labelNext: () => scheduleMessages.nextMonth,
+                    labelGrid: (date) => scheduleMessages.monthLabel(date.getFullYear(), date.getMonth()),
+                  }}
+                  formatters={{
+                    formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
+                  }}
+                  modifiers={{
+                    ...calendarModifiers(assignments, [shift]),
+                    periodStart: rangeStartKey ? [dateFromKey(rangeStartKey)] : [],
+                  }}
+                  classNames={{
+                    root: "w-full min-w-0 flex-1",
+                    months: "flex w-full min-w-0 flex-row gap-8",
+                    month: "flex min-w-0 flex-1 flex-col gap-2 sm:border-l sm:border-border sm:pl-6 first:border-l-0 first:pl-0",
+                    month_caption: "flex h-touch w-full items-center justify-center px-1",
+                    caption_label: "font-medium text-foreground",
+                    month_grid: "w-full",
+                    week: "mt-1 grid w-full grid-cols-7",
+                    day: "w-full min-w-0 p-0 text-center [&_button]:h-full [&_button]:w-full",
+                    nav: "hidden",
+                  }}
+                  components={{
+                    DayButton: ScheduleDayButton,
+                    Nav: () => <></>,
+                  }}
+                />
+              </periodHighlight.Provider>
+              <button
+                type="button"
+                className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
+                aria-label={scheduleMessages.nextMonth}
+                onClick={() => showAdjacentMonth(1)}
+              >
+                <ChevronRightIcon aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none w-fit shrink-0 rounded-2xl bg-muted/50 px-2 py-2.5 sm:mt-[calc(var(--spacing-touch)+0.5rem)]"
             >
-              {scheduleMessages.createRequest}
-            </button>
+              <overviewAssignments.Provider value={assignments}>
+                <Calendar
+                  hideNavigation
+                  className="w-fit shrink-0 bg-transparent p-0 shadow-none [--cell-size:2.5rem]"
+                  showOutsideDays
+                  weekStartsOn={1}
+                  today={today}
+                  month={new Date(visibleMonth.year, visibleMonth.monthIndex, 1)}
+                  formatters={{
+                    formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
+                    formatWeekdayName: weekdayLabel,
+                  }}
+                  classNames={{
+                    root: "w-fit",
+                    months: "flex w-fit flex-col gap-2",
+                    month: "flex w-fit flex-col gap-1",
+                    month_grid: "w-fit border-separate border-spacing-0",
+                    weekdays: "flex",
+                    weekday: "flex w-(--cell-size) items-center justify-center pb-1 text-[0.65rem] font-medium text-muted-foreground",
+                    week: "mt-0.5 flex w-full",
+                    day: "w-(--cell-size) p-0 text-center align-middle",
+                    today: "bg-transparent",
+                    outside: "bg-transparent",
+                    nav: "hidden",
+                    month_caption: "hidden",
+                  }}
+                  components={{
+                    Day: OverviewDay,
+                    Nav: () => <></>,
+                    MonthCaption: () => <></>,
+                  }}
+                />
+              </overviewAssignments.Provider>
+            </div>
           </div>
-          <div className="flex flex-wrap items-start gap-6">
-          <div className="flex w-full shrink-0 flex-wrap items-start gap-4 sm:w-auto">
-          <div className="flex w-full shrink-0 flex-col gap-3 sm:w-[calc(var(--spacing-touch)*7)]">
-          <div className="flex w-full items-center gap-2">
-            <button
-              type="button"
-              className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
-              aria-label={scheduleMessages.previousMonth}
-              onClick={() => showAdjacentMonth(-1)}
-            >
-              <ChevronLeftIcon aria-hidden="true" className="size-5" />
-            </button>
-            <p className="min-w-0 flex-1 text-center font-medium text-foreground">
-              {scheduleMessages.monthLabel(visibleMonth.year, visibleMonth.monthIndex)}
-            </p>
-            <button
-              type="button"
-              className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
-              aria-label={scheduleMessages.nextMonth}
-              onClick={() => showAdjacentMonth(1)}
-            >
-              <ChevronRightIcon aria-hidden="true" className="size-5" />
-            </button>
-          </div>
-          <periodHighlight.Provider value={periodValue}>
-          <Calendar
-          className="w-full bg-transparent p-0 shadow-none [--cell-size:var(--spacing-touch)]"
-          showOutsideDays
-          hideWeekdays
-          weekStartsOn={1}
-          month={new Date(visibleMonth.year, visibleMonth.monthIndex, 1)}
-          onMonthChange={(month) => {
-            setVisibleMonth({ year: month.getFullYear(), monthIndex: month.getMonth() });
-          }}
-          disabled={(date) => !isSelectable(date, today)}
-          onDayClick={selectDay}
-          labels={{
-            labelPrevious: () => scheduleMessages.previousMonth,
-            labelNext: () => scheduleMessages.nextMonth,
-            labelGrid: (date) => scheduleMessages.monthLabel(date.getFullYear(), date.getMonth()),
-          }}
-          formatters={{
-            formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
-          }}
-          modifiers={{
-            ...calendarModifiers(assignments, [shift]),
-            periodStart: rangeStartKey ? [dateFromKey(rangeStartKey)] : [],
-          }}
-          classNames={{
-            root: "w-full",
-            months: "flex w-full flex-col gap-2",
-            month: "flex w-full flex-col gap-2",
-            month_grid: "w-full",
-            week: "mt-1 grid w-full grid-cols-[repeat(7,minmax(2.5rem,1fr))]",
-            day: "w-full min-w-[2.5rem] p-0 text-center [&_button]:h-full [&_button]:w-full",
-            nav: "hidden",
-            month_caption: "hidden",
-          }}
-          components={{
-            DayButton: ScheduleDayButton,
-            Nav: () => <></>,
-            MonthCaption: () => <></>,
-          }}
-        />
-          </periodHighlight.Provider>
-          </div>
-          <div aria-hidden="true" className="pointer-events-none w-fit shrink-0 rounded-2xl bg-muted/50 px-2 py-2.5 sm:mt-[calc(var(--spacing-touch)+0.75rem)]">
-            <overviewAssignments.Provider value={assignments}>
-            <Calendar
-              hideNavigation
-              className="w-fit shrink-0 bg-transparent p-0 shadow-none [--cell-size:2.5rem]"
-              showOutsideDays
-              weekStartsOn={1}
-              today={today}
-              month={new Date(visibleMonth.year, visibleMonth.monthIndex, 1)}
-              formatters={{
-                formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
-                formatWeekdayName: weekdayLabel,
-              }}
-              classNames={{
-                root: "w-fit",
-                months: "flex w-fit flex-col gap-2",
-                month: "flex w-fit flex-col gap-1",
-                month_grid: "w-fit border-separate border-spacing-0",
-                weekdays: "flex",
-                weekday: "flex w-(--cell-size) items-center justify-center pb-1 text-[0.65rem] font-medium text-muted-foreground",
-                week: "mt-0.5 flex w-full",
-                day: "w-(--cell-size) p-0 text-center align-middle",
-                today: "bg-transparent",
-                outside: "bg-transparent",
-                nav: "hidden",
-                month_caption: "hidden",
-              }}
-              components={{
-                Day: OverviewDay,
-                Nav: () => <></>,
-                MonthCaption: () => <></>,
-              }}
-            />
-            </overviewAssignments.Provider>
-          </div>
-          </div>
-        <ul aria-label={scheduleMessages.requests} className="flex min-w-[min(100%,16rem)] flex-1 basis-[16rem] flex-col gap-3">
+        <ul aria-label={scheduleMessages.requests} className="grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {serverRequests.map((request) => {
             const summary = requestSummary(request.days);
             if (!summary || summary.shift !== shift) {
@@ -888,7 +922,6 @@ export function SchedulePage({
             );
           })}
         </ul>
-          </div>
         </div>
       </div>
     </section>

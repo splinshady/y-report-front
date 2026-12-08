@@ -4,7 +4,7 @@ import { type Car, type CarsApi } from "../cars/api";
 import { carsMessages } from "../cars/messages";
 import { type ScheduleApi, type ScheduleRequest } from "./api";
 import { scheduleMessages } from "./messages";
-import { SchedulePage } from "./schedule-page";
+import { SchedulePage, scheduleMonthCount } from "./schedule-page";
 import { dateKey } from "./selection";
 
 const today = new Date(2026, 10, 25);
@@ -191,6 +191,15 @@ function showMonth(year: number, monthIndex: number) {
     fireEvent.click(button);
   }
 }
+
+describe("scheduleMonthCount", () => {
+  it("добавляет месяцы, когда в полосе есть место", () => {
+    expect(scheduleMonthCount(390)).toBe(1);
+    expect(scheduleMonthCount(800)).toBe(1);
+    expect(scheduleMonthCount(1147)).toBe(2);
+    expect(scheduleMonthCount(1504)).toBe(3);
+  });
+});
 
 describe("SchedulePage", () => {
   afterEach(() => {
@@ -451,9 +460,12 @@ describe("SchedulePage", () => {
     const requests = screen.getByRole("list", { name: scheduleMessages.requests });
     expect(requests.closest("[data-slot=scroll-area]")).toBeNull();
     expect(document.querySelector("[data-slot=scroll-area]")).toBeNull();
-    expect(requests.className).toContain("flex-1");
-    expect(requests.parentElement?.className).toContain("flex-wrap");
-    expect(requests.parentElement?.querySelectorAll("[data-slot=calendar]")).toHaveLength(2);
+    expect(requests.className).toContain("grid");
+    expect(requests.className).toContain("md:grid-cols-2");
+    const workspace = requests.parentElement;
+    expect(workspace?.querySelector("[class*='sticky']")).toBeNull();
+    expect(workspace?.querySelector("[class*='overflow-y']")).toBeNull();
+    expect(workspace?.querySelectorAll("[data-slot=calendar]")).toHaveLength(2);
     expect(requests.closest("section")?.contains(create)).toBe(true);
 
     fireEvent.click(nightCell);
@@ -758,8 +770,9 @@ describe("SchedulePage", () => {
     const [main, overview] = calendars();
     expect(calendars()).toHaveLength(2);
     expect(main?.className).toContain("[--cell-size:var(--spacing-touch)]");
-    expect(main?.parentElement?.className).toContain("sm:w-[calc(var(--spacing-touch)*7)]");
-    expect(main?.parentElement?.className).toContain("shrink-0");
+    expect(main?.className).toContain("flex-1");
+    expect(main?.parentElement?.className).toContain("min-w-0");
+    expect(main?.parentElement?.className).toContain("flex-1");
     expect(overview?.className).toContain("shrink-0");
     expect(overview?.className).toContain("[--cell-size:2.5rem]");
     expect(overview?.querySelector("button")).toBeNull();
