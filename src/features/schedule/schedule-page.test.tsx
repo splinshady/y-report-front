@@ -449,14 +449,12 @@ describe("SchedulePage", () => {
     expect(screen.getAllByRole("button", { name: scheduleMessages.reject })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: scheduleMessages.remove })).toHaveLength(1);
     const requests = screen.getByRole("list", { name: scheduleMessages.requests });
-    const requestsScroll = requests.closest("[data-slot=scroll-area]");
-    expect(requestsScroll?.className).toContain("flex-1");
-    expect(requestsScroll?.className).toContain("min-h-0");
-    expect(requestsScroll?.parentElement?.className).toContain("md:flex-row");
-    expect(requestsScroll?.parentElement?.className).toContain("flex-1");
-    expect(requestsScroll?.parentElement?.className).toContain("min-h-0");
-    expect(requestsScroll?.parentElement?.querySelector("[data-slot=calendar]")).toBeTruthy();
-    expect(requestsScroll?.parentElement?.contains(create)).toBe(true);
+    expect(requests.closest("[data-slot=scroll-area]")).toBeNull();
+    expect(document.querySelector("[data-slot=scroll-area]")).toBeNull();
+    expect(requests.className).toContain("flex-1");
+    expect(requests.parentElement?.className).toContain("flex-wrap");
+    expect(requests.parentElement?.querySelectorAll("[data-slot=calendar]")).toHaveLength(2);
+    expect(requests.closest("section")?.contains(create)).toBe(true);
 
     fireEvent.click(nightCell);
     expect(nightLine.closest("li")?.getAttribute("aria-current")).toBe("true");
@@ -760,7 +758,9 @@ describe("SchedulePage", () => {
     const [main, overview] = calendars();
     expect(calendars()).toHaveLength(2);
     expect(main?.className).toContain("[--cell-size:var(--spacing-touch)]");
-    expect(overview?.className).toContain("md:max-w-xs");
+    expect(main?.parentElement?.className).toContain("sm:w-[calc(var(--spacing-touch)*7)]");
+    expect(main?.parentElement?.className).toContain("shrink-0");
+    expect(overview?.className).toContain("shrink-0");
     expect(overview?.className).toContain("[--cell-size:2.5rem]");
     expect(overview?.querySelector("button")).toBeNull();
     expect(dayButton(today).className).toContain("min-h-touch");
@@ -768,11 +768,12 @@ describe("SchedulePage", () => {
       expect(overview?.textContent).toContain(label);
     }
     expect(overviewCell(today).innerHTML).toContain("rounded-full");
-    expect(overviewCell(today).innerHTML).toContain("bg-primary");
-    expect(overviewCell(new Date(2026, 10, 26)).innerHTML).not.toContain("bg-primary");
+    expect(overviewCell(today).innerHTML).toContain("bg-overview-open");
+    expect(overviewCell(new Date(2026, 10, 26)).innerHTML).toContain("bg-overview-open");
 
     fireEvent.click(dayButton(today));
     expect(overviewCell(today).querySelector("[data-shift-dot]")).toBeNull();
+    expect(overviewCell(today).innerHTML).toContain("bg-overview-open");
     expect(overviewCell(today).innerHTML).not.toContain("bg-tile-blue");
     expect(overviewCell(today).innerHTML).not.toContain("clip-path");
     fireEvent.click(overviewCell(today));
@@ -800,6 +801,7 @@ describe("SchedulePage", () => {
 
     const both = overviewCell(today);
     expect(both.querySelector("[data-shift-dot]")).toBeNull();
+    expect(both.innerHTML).not.toContain("bg-overview-open");
     expect(both.innerHTML).not.toContain("bg-tile-sage");
     expect(both.innerHTML).not.toContain("bg-tile-rose");
     expect(both.innerHTML).not.toContain("clip-path");
@@ -811,6 +813,7 @@ describe("SchedulePage", () => {
 
     const single = overviewCell(new Date(2026, 10, 26));
     expect(single.querySelector("[data-shift-dot]")).toBeNull();
+    expect(single.innerHTML).not.toContain("bg-overview-open");
     expect(single.innerHTML).not.toContain("bg-tile-rose");
     expect(single.innerHTML).not.toContain("bg-tile-sage");
 
@@ -828,6 +831,7 @@ describe("SchedulePage", () => {
     expect(overviewCell(today).querySelector('[data-shift-dot="night"]')).toBeTruthy();
     expect(overviewCell(today).querySelector('[data-shift-dot="day"]')).toBeNull();
     expect(overviewCell(today).innerHTML).toContain("bg-approved-night");
+    expect(overviewCell(today).innerHTML).not.toContain("bg-overview-open");
     expect(overviewCell(today).innerHTML).not.toContain("bg-approved-day");
     expect(overviewCell(today).innerHTML).not.toContain("bg-tile-sage");
     expect(overviewCell(today).innerHTML).not.toContain("clip-path");
@@ -846,11 +850,13 @@ describe("SchedulePage", () => {
 
     const stillRequested = overviewCell(new Date(2026, 10, 26));
     expect(stillRequested.querySelector("[data-shift-dot]")).toBeNull();
+    expect(stillRequested.innerHTML).not.toContain("bg-overview-open");
     expect(stillRequested.innerHTML).not.toContain("bg-approved-night");
     expect(stillRequested.innerHTML).not.toContain("bg-tile-rose");
 
     fireEvent.click(modeButton(scheduleMessages.nextMonth));
     expect(overviewCell(new Date(2026, 11, 1)).querySelector("[data-shift-dot]")).toBeNull();
+    expect(overviewCell(new Date(2026, 11, 1)).innerHTML).toContain("bg-overview-open");
     expect(calendars()[1]?.querySelector(`[data-day="${dateKey(today)}"]`)).toBeNull();
     expect(calendars()[1]?.querySelector("button")).toBeNull();
   });

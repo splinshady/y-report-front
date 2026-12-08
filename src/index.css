@@ -87,6 +87,7 @@
   --tile-sage: oklch(0.82 0.07 155);
   --approved-day: oklch(0.72 0.09 240);
   --approved-night: oklch(0.62 0.1 300);
+  --overview-open: oklch(0.93 0.06 150);
   --shift-day-sky-top: oklch(0.88 0.055 18);
   --shift-day-sky-bottom: oklch(0.84 0.072 42);
   --shift-day-mountain: oklch(0.89 0.04 42 / 82%);
@@ -152,6 +153,7 @@
   --tile-sage: oklch(0.4 0.08 155);
   --approved-day: oklch(0.45 0.1 240);
   --approved-night: oklch(0.42 0.1 300);
+  --overview-open: oklch(0.45 0.07 150);
 }
 
 @theme inline {
@@ -213,6 +215,7 @@
   --color-tile-sage: var(--tile-sage);
   --color-approved-day: var(--approved-day);
   --color-approved-night: var(--approved-night);
+  --color-overview-open: var(--overview-open);
   --color-shift-day-mountain: var(--shift-day-mountain);
   --color-shift-day-mountain-front: var(--shift-day-mountain-front);
   --color-shift-day-cloud: var(--shift-day-cloud);

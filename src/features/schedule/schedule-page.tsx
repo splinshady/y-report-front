@@ -2,7 +2,6 @@ import { CarFrontIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
 import { Calendar } from "../../components/ui/calendar";
-import { ScrollArea } from "../../components/ui/scroll-area";
 import { PageTitle } from "../../components/ui/type";
 import { type CarsApi } from "../cars/api";
 import { ShiftSwitch } from "../../components/shift-switch";
@@ -240,22 +239,29 @@ function weekdayLabel(date: Date): string {
   return scheduleMessages.weekdays[(date.getDay() + 6) % 7] ?? scheduleMessages.weekdays[0];
 }
 
+function isBooked(status: ShiftStatus | undefined) {
+  return status === "requested" || status === "approved";
+}
+
 function OverviewDay({ day, modifiers, children, className, ...props }: DayProps) {
   const assignment = useContext(overviewAssignments)[day.isoDate];
   const dayApproved = assignment?.day?.status === "approved";
   const nightApproved = assignment?.night?.status === "approved";
+  const open = !isBooked(assignment?.day?.status) && !isBooked(assignment?.night?.status);
   const isToday = Boolean(modifiers.today);
   const marked = dayApproved || nightApproved;
   const circle = [
     "relative flex size-8 items-center justify-center rounded-full text-[0.8rem] leading-none tabular-nums",
-    isToday
-      ? "bg-primary font-medium text-primary-foreground"
-      : modifiers.outside
-        ? "text-muted-foreground"
-        : "text-foreground",
-    !isToday && dayApproved && !nightApproved ? "bg-approved-day/40" : "",
-    !isToday && nightApproved && !dayApproved ? "bg-approved-night/40" : "",
-    !isToday && dayApproved && nightApproved ? "bg-secondary ring-1 ring-border" : "",
+    open
+      ? "bg-overview-open text-foreground"
+      : isToday
+        ? "bg-primary font-medium text-primary-foreground"
+        : modifiers.outside
+          ? "text-muted-foreground"
+          : "text-foreground",
+    !open && !isToday && dayApproved && !nightApproved ? "bg-approved-day/40" : "",
+    !open && !isToday && nightApproved && !dayApproved ? "bg-approved-night/40" : "",
+    !open && !isToday && dayApproved && nightApproved ? "bg-secondary ring-1 ring-border" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -671,7 +677,7 @@ export function SchedulePage({
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col font-sans">
+    <section className="flex w-full flex-col font-sans">
       {selectedPlate ? (
         <div className="flex max-w-full items-center gap-3">
           <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
@@ -688,8 +694,7 @@ export function SchedulePage({
       ) : (
         <PageTitle>{scheduleMessages.title}</PageTitle>
       )}
-      <div className="mt-6 flex min-h-0 w-full flex-1 flex-col gap-8 md:flex-row md:items-stretch">
-        <ScrollArea className="min-h-0 w-full min-w-0 flex-1">
+      <div className="mt-6 flex w-full flex-col gap-4">
         <div className="flex w-full min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <ShiftSwitch
@@ -712,6 +717,9 @@ export function SchedulePage({
               {scheduleMessages.createRequest}
             </button>
           </div>
+          <div className="flex flex-wrap items-start gap-6">
+          <div className="flex w-full shrink-0 flex-wrap items-start gap-4 sm:w-auto">
+          <div className="flex w-full shrink-0 flex-col gap-3 sm:w-[calc(var(--spacing-touch)*7)]">
           <div className="flex w-full items-center gap-2">
             <button
               type="button"
@@ -733,10 +741,9 @@ export function SchedulePage({
               <ChevronRightIcon aria-hidden="true" className="size-5" />
             </button>
           </div>
-          <div className="flex w-full flex-col items-start gap-4 md:flex-row">
           <periodHighlight.Provider value={periodValue}>
           <Calendar
-          className="w-full min-w-0 bg-transparent p-0 shadow-none md:flex-1 [--cell-size:var(--spacing-touch)]"
+          className="w-full bg-transparent p-0 shadow-none [--cell-size:var(--spacing-touch)]"
           showOutsideDays
           hideWeekdays
           weekStartsOn={1}
@@ -763,8 +770,8 @@ export function SchedulePage({
             months: "flex w-full flex-col gap-2",
             month: "flex w-full flex-col gap-2",
             month_grid: "w-full",
-            week: "mt-1 grid w-full grid-cols-7 gap-0",
-            day: "min-w-0 w-full p-0 text-center [&_button]:h-full [&_button]:w-full",
+            week: "mt-1 grid w-full grid-cols-[repeat(7,minmax(2.5rem,1fr))]",
+            day: "w-full min-w-[2.5rem] p-0 text-center [&_button]:h-full [&_button]:w-full",
             nav: "hidden",
             month_caption: "hidden",
           }}
@@ -775,11 +782,12 @@ export function SchedulePage({
           }}
         />
           </periodHighlight.Provider>
-          <div aria-hidden="true" className="pointer-events-none w-fit shrink-0 rounded-2xl bg-muted/50 px-2 py-2.5">
+          </div>
+          <div aria-hidden="true" className="pointer-events-none w-fit shrink-0 rounded-2xl bg-muted/50 px-2 py-2.5 sm:mt-[calc(var(--spacing-touch)+0.75rem)]">
             <overviewAssignments.Provider value={assignments}>
             <Calendar
               hideNavigation
-              className="w-fit bg-transparent p-0 shadow-none md:max-w-xs [--cell-size:2.5rem]"
+              className="w-fit shrink-0 bg-transparent p-0 shadow-none [--cell-size:2.5rem]"
               showOutsideDays
               weekStartsOn={1}
               today={today}
@@ -811,10 +819,7 @@ export function SchedulePage({
             </overviewAssignments.Provider>
           </div>
           </div>
-        </div>
-        </ScrollArea>
-        <ScrollArea className="min-h-0 w-full min-w-0 flex-1 md:max-w-sm">
-        <ul aria-label={scheduleMessages.requests} className="flex w-full flex-col gap-3">
+        <ul aria-label={scheduleMessages.requests} className="flex min-w-[min(100%,16rem)] flex-1 basis-[16rem] flex-col gap-3">
           {serverRequests.map((request) => {
             const summary = requestSummary(request.days);
             if (!summary || summary.shift !== shift) {
@@ -883,7 +888,8 @@ export function SchedulePage({
             );
           })}
         </ul>
-        </ScrollArea>
+          </div>
+        </div>
       </div>
     </section>
   );
