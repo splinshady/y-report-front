@@ -449,15 +449,14 @@ describe("SchedulePage", () => {
     expect(screen.getAllByRole("button", { name: scheduleMessages.reject })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: scheduleMessages.remove })).toHaveLength(1);
     const requests = screen.getByRole("list", { name: scheduleMessages.requests });
-    expect(requests.className).toContain("overflow-y-auto");
-    expect(requests.className).toContain("flex-1");
-    expect(requests.className).toContain("min-h-0");
-    expect(requests.parentElement?.className).toContain("md:flex-row");
-    expect(requests.parentElement?.className).toContain("flex-1");
-    expect(requests.parentElement?.className).toContain("min-h-0");
-    expect(requests.parentElement?.className).toContain("overflow-y-auto");
-    expect(requests.parentElement?.querySelector("[data-slot=calendar]")).toBeTruthy();
-    expect(requests.parentElement?.contains(create)).toBe(true);
+    const requestsScroll = requests.closest("[data-slot=scroll-area]");
+    expect(requestsScroll?.className).toContain("flex-1");
+    expect(requestsScroll?.className).toContain("min-h-0");
+    expect(requestsScroll?.parentElement?.className).toContain("md:flex-row");
+    expect(requestsScroll?.parentElement?.className).toContain("flex-1");
+    expect(requestsScroll?.parentElement?.className).toContain("min-h-0");
+    expect(requestsScroll?.parentElement?.querySelector("[data-slot=calendar]")).toBeTruthy();
+    expect(requestsScroll?.parentElement?.contains(create)).toBe(true);
 
     fireEvent.click(nightCell);
     expect(nightLine.closest("li")?.getAttribute("aria-current")).toBe("true");

@@ -10,13 +10,14 @@ describe("PageLayout", () => {
       </PageLayout>,
     );
 
-    const layout = screen.getByText("Контент").parentElement;
+    const layout = screen.getByText("Контент").closest(".max-w-screen-xl");
 
     expect(layout?.className).toContain("mx-auto");
     expect(layout?.className).toContain("max-w-screen-xl");
     expect(layout?.className).toContain("flex-1");
     expect(layout?.className).toContain("min-h-0");
-    expect(layout?.className).toContain("overflow-y-auto");
+    expect(layout?.className).toContain("overflow-hidden");
+    expect(layout?.querySelector("[data-slot=scroll-area]")).toBeTruthy();
     expect(layout?.className).toContain("py-4");
     expect(layout?.className).toContain(pageGutterClassName);
   });
@@ -28,7 +29,7 @@ describe("PageLayout", () => {
       </PageLayout>,
     );
 
-    const layout = screen.getByText("Без прокрутки").parentElement;
+    const layout = screen.getByText("Без прокрутки").closest(".max-w-screen-xl");
 
     expect(layout?.className).toContain("overflow-hidden");
     expect(layout?.className).not.toContain("overflow-y-auto");

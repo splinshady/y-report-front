@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { ScrollArea } from "../../components/ui/scroll-area";
 import { FieldLabel } from "../../components/ui/field-label";
 import { FileAttachment } from "../../components/ui/file-attachment";
 import { Input } from "../../components/ui/input";
@@ -97,31 +98,31 @@ export function CarsScreen({
     }
   }
 
+  const carCards = cars.map((car) =>
+    openInSettings ? (
+      <CarCardLink key={car.id} plate={car.plate} photoUrl={photoUrls[car.id]} carId={car.id} />
+    ) : (
+      <CarCard
+        key={car.id}
+        plate={car.plate}
+        photoUrl={photoUrls[car.id]}
+        selected={selectedId === car.id}
+        layout={layout}
+        aria-pressed={selectedId === car.id}
+        onClick={() => onSelect?.(car.id)}
+      />
+    ),
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <div
-        className={
-          layout === "header"
-            ? "flex gap-2 overflow-x-auto pb-1"
-            : "grid grid-cols-1 gap-3 sm:grid-cols-2"
-        }
-      >
-        {cars.map((car) =>
-          openInSettings ? (
-            <CarCardLink key={car.id} plate={car.plate} photoUrl={photoUrls[car.id]} carId={car.id} />
-          ) : (
-            <CarCard
-              key={car.id}
-              plate={car.plate}
-              photoUrl={photoUrls[car.id]}
-              selected={selectedId === car.id}
-              layout={layout}
-              aria-pressed={selectedId === car.id}
-              onClick={() => onSelect?.(car.id)}
-            />
-          ),
-        )}
-      </div>
+      {layout === "header" ? (
+        <ScrollArea orientation="horizontal" className="w-full">
+          <div className="flex w-max gap-2 pb-1">{carCards}</div>
+        </ScrollArea>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{carCards}</div>
+      )}
       {canManage ? (
         <form
           aria-label={carsMessages.addCar}

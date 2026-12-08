@@ -1,11 +1,11 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { type CarsApi } from "../cars/api";
 import { paths } from "../../routes/paths";
 import { type ShiftReport, type ShiftReportApi } from "./api";
 import { shiftReportMessages } from "./messages";
-import { ShiftReportList } from "./shift-report-list";
+import { reportListPageSize, ShiftReportList } from "./shift-report-list";
 
 const carId = "car-1";
 const plate = "А777АА77";
@@ -131,24 +131,39 @@ describe("ShiftReportList", () => {
       URL.createObjectURL = originalCreate;
       URL.revokeObjectURL = originalRevoke;
     }
-    expect(screen.getByRole("list").className).toContain("overflow-y-auto");
-    for (const item of screen.getAllByRole("listitem")) {
+    const reportList = screen.getByRole("list", { name: shiftReportMessages.reportList });
+    const scroll = reportList.closest("[data-slot=scroll-area-viewport]");
+    const pageTitle = screen.getByRole("heading", { name: shiftReportMessages.titleForCar(plate) });
+    expect(scroll).toBeTruthy();
+    expect(reportList.className).not.toContain("overflow");
+    expect(scroll?.contains(pageTitle)).toBe(false);
+    expect(scroll?.contains(screen.getByRole("figure", { name: shiftReportMessages.heatmap }))).toBe(true);
+    const earningsChart = screen.getByRole("figure", { name: shiftReportMessages.earningsChart });
+    const mileageChart = screen.getByRole("figure", { name: shiftReportMessages.mileageChart });
+    expect(scroll?.contains(earningsChart)).toBe(true);
+    expect(earningsChart.parentElement).toBe(mileageChart.parentElement);
+    expect(earningsChart.parentElement?.className).toContain("grid-cols-2");
+    for (const item of within(reportList).getAllByRole("listitem")) {
       expect(item.className).toContain("shrink-0");
     }
     expect(screen.getByText("20")).toBeTruthy();
     expect(
-      within(screen.getByRole("list")).getAllByText(shiftReportMessages.dateMonthShort(new Date(2026, 10, 21))),
+      within(reportList).getAllByText(shiftReportMessages.dateMonthShort(new Date(2026, 10, 21))),
     ).toHaveLength(2);
     const heatScroll = document.querySelector("[data-heat-scroll]");
-    expect(heatScroll?.className).toContain("overflow-x-auto");
-    expect(heatScroll?.className).toContain("scrollbar-none");
+    expect(heatScroll?.getAttribute("data-slot")).toBe("scroll-area");
+    expect(heatScroll?.querySelector("[data-slot=scroll-area-viewport]")).toBeTruthy();
     expect(heatScroll?.className).toContain("min-w-0");
     expect(screen.queryByText("1400+")).toBeNull();
     expect(document.querySelector('[data-date="2026-11-21"]')?.getAttribute("data-heat")).toBe("pale");
     expect(document.querySelector('[data-date="2026-11-19"]')?.getAttribute("data-heat")).toBe("empty");
-    expect(screen.getByText("Анна")).toBeTruthy();
-    expect(screen.getByText("Борис")).toBeTruthy();
-    expect(screen.getByText("Виктор")).toBeTruthy();
+    expect(within(reportList).getByText("Анна")).toBeTruthy();
+    expect(within(reportList).getByText("Борис")).toBeTruthy();
+    expect(within(reportList).getByText("Виктор")).toBeTruthy();
+    await waitFor(() => {
+      expect(earningsChart.querySelector('[data-driver="Анна"][data-date="2026-11-21"]')?.getAttribute("data-value")).toBe("11");
+    });
+    expect(earningsChart.querySelector('[data-driver="Борис"][data-date="2026-11-21"]')?.getAttribute("data-value")).toBe("8");
     expect(screen.getAllByText(shiftReportMessages.day)).toHaveLength(1);
     expect(screen.getAllByText(shiftReportMessages.night)).toHaveLength(2);
     const dayLink = screen.getByRole("link", { name: shiftReportMessages.openAria(new Date(2026, 10, 21), "day") });
@@ -165,5 +180,64 @@ describe("ShiftReportList", () => {
     expect(
       screen.getByLabelText(shiftReportMessages.dayTotalAria(new Date(2026, 10, 20), 5)),
     ).toBeTruthy();
+  });
+
+  it("неделя оставляет на графике только смены этой недели", async () => {
+    renderList([
+      report({
+        id: "before",
+        date: "2026-11-21",
+        shift: "day",
+        wash: 0,
+        shiftTotal: 11,
+        driver: { name: "Анна", image: null },
+      }),
+      report({
+        id: "inside",
+        date: "2026-11-25",
+        shift: "day",
+        wash: 0,
+        shiftTotal: 4,
+        driver: { name: "Анна", image: null },
+      }),
+    ]);
+
+    const earnings = await screen.findByRole("figure", { name: shiftReportMessages.earningsChart });
+    await waitFor(() => {
+      expect(earnings.querySelector('[data-date="2026-11-21"]')).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.periodWeek }));
+    expect(earnings.querySelector('[data-date="2026-11-21"]')).toBeNull();
+    expect(earnings.querySelector('[data-date="2026-11-25"]')?.getAttribute("data-value")).toBe("4");
+    expect(screen.getByRole("button", { name: shiftReportMessages.periodWeek }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("подгружает следующие даты, когда список докрутили", async () => {
+    renderList(
+      Array.from({ length: reportListPageSize + 1 }, (_, index) => {
+        const day = String(index + 1).padStart(2, "0");
+        return report({
+          id: `page-${day}`,
+          date: `2026-10-${day}`,
+          shift: "day",
+          wash: 0,
+          shiftTotal: index + 1,
+          driver: { name: "Анна", image: null },
+        });
+      }),
+    );
+
+    const newest = shiftReportMessages.openAria(new Date(2026, 9, reportListPageSize + 1), "day");
+    const oldest = shiftReportMessages.openAria(new Date(2026, 9, 1), "day");
+    expect(await screen.findByRole("link", { name: newest })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: oldest })).toBeNull();
+
+    const viewport = document.querySelector("[data-slot=scroll-area-viewport]");
+    expect(viewport).toBeTruthy();
+    Object.defineProperty(viewport, "scrollHeight", { configurable: true, value: 2000 });
+    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(viewport, "scrollTop", { configurable: true, value: 1700 });
+    viewport?.dispatchEvent(new Event("scroll"));
+    expect(await screen.findByRole("link", { name: oldest })).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@ import { CarFrontIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
 import { Calendar } from "../../components/ui/calendar";
+import { ScrollArea } from "../../components/ui/scroll-area";
 import { PageTitle } from "../../components/ui/type";
 import { type CarsApi } from "../cars/api";
 import { ShiftSwitch } from "../../components/shift-switch";
@@ -682,8 +683,9 @@ export function SchedulePage({
       ) : (
         <PageTitle>{scheduleMessages.title}</PageTitle>
       )}
-      <div className="mt-6 flex min-h-0 w-full flex-1 flex-col gap-8 overflow-y-auto md:flex-row md:items-stretch md:overflow-hidden">
-        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 md:overflow-y-auto">
+      <div className="mt-6 flex min-h-0 w-full flex-1 flex-col gap-8 md:flex-row md:items-stretch">
+        <ScrollArea className="min-h-0 w-full min-w-0 flex-1">
+        <div className="flex w-full min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <ShiftSwitch
               value={shift}
@@ -801,7 +803,9 @@ export function SchedulePage({
           </div>
           </div>
         </div>
-        <ul aria-label={scheduleMessages.requests} className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:max-w-sm">
+        </ScrollArea>
+        <ScrollArea className="min-h-0 w-full min-w-0 flex-1 md:max-w-sm">
+        <ul aria-label={scheduleMessages.requests} className="flex w-full flex-col gap-3">
           {serverRequests.map((request) => {
             const summary = requestSummary(request.days);
             if (!summary || summary.shift !== shift) {
@@ -870,6 +874,7 @@ export function SchedulePage({
             );
           })}
         </ul>
+        </ScrollArea>
       </div>
     </section>
   );

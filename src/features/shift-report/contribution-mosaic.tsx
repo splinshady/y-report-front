@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
+import { ScrollArea } from "../../components/ui/scroll-area";
 import { type ShiftReport } from "./api";
 import { contributionWeeks, type ShiftHeat } from "./contribution-grid";
 import { shiftReportMessages } from "./messages";
@@ -20,19 +21,18 @@ function cellTitle(date: Date, total: number | null): string {
 }
 
 export function ContributionMosaic({ reports, today }: { reports: readonly ShiftReport[]; today: Date }) {
-  const scroller = useRef<HTMLDivElement>(null);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const weeks = contributionWeeks(reports, today);
 
   useEffect(() => {
-    const node = scroller.current;
-    if (!node) {
+    if (!scroller) {
       return;
     }
-    node.scrollLeft = node.scrollWidth;
-  }, [reports, today]);
+    scroller.scrollLeft = scroller.scrollWidth;
+  }, [scroller, reports, today]);
 
   return (
-    <figure className="min-w-0" aria-label={shiftReportMessages.heatmap}>
+    <figure className="min-w-0 shrink-0" aria-label={shiftReportMessages.heatmap}>
       <div className="flex min-w-0 items-start gap-2">
         <div className="flex shrink-0 flex-col gap-[3px] pt-4">
           {shiftReportMessages.weekday.map((label, index) => (
@@ -44,10 +44,12 @@ export function ContributionMosaic({ reports, today }: { reports: readonly Shift
             </span>
           ))}
         </div>
-        <div
-          ref={scroller}
-          data-heat-scroll
-          className="min-w-0 flex-1 touch-pan-x overflow-x-auto overscroll-x-contain scrollbar-none"
+        <ScrollArea
+          data-heat-scroll=""
+          orientation="horizontal"
+          viewportRef={setScroller}
+          className="min-w-0 flex-1"
+          viewportClassName="touch-pan-x overscroll-x-contain"
         >
           <div className="w-max">
             <div className="flex h-4 gap-[3px]">
@@ -80,7 +82,7 @@ export function ContributionMosaic({ reports, today }: { reports: readonly Shift
               ))}
             </div>
           </div>
-        </div>
+        </ScrollArea>
       </div>
     </figure>
   );

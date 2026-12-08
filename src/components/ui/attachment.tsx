@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
+import { ScrollArea } from "./scroll-area";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/shadcn-button";
 
@@ -164,14 +165,17 @@ function AttachmentTrigger({
 
 function AttachmentGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="attachment-group"
-      className={cn(
-        "flex min-w-0 scroll-fade-x snap-x snap-mandatory scroll-px-1 scrollbar-none gap-3 overflow-x-auto overscroll-x-contain py-1 *:data-[slot=attachment]:flex-none *:data-[slot=attachment]:snap-start",
-        className,
-      )}
-      {...props}
-    />
+    <ScrollArea
+      orientation="horizontal"
+      className={cn("w-full min-w-0", className)}
+      viewportClassName="scroll-fade-x snap-x snap-mandatory scroll-px-1 overscroll-x-contain"
+    >
+      <div
+        data-slot="attachment-group"
+        className="flex w-max gap-3 py-1 *:data-[slot=attachment]:flex-none *:data-[slot=attachment]:snap-start"
+        {...props}
+      />
+    </ScrollArea>
   );
 }
 

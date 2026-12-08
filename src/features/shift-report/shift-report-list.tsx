@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CarFrontIcon, DropletsIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AccountAvatar } from "../../components/ui/avatar";
+import { ScrollArea } from "../../components/ui/scroll-area";
 import { MoneyAmount } from "../../components/ui/belarusian-ruble";
 import { PageTitle } from "../../components/ui/type";
 import { controlClassName, filledControlClassName } from "../../lib/interactive";
@@ -9,12 +10,15 @@ import { paths } from "../../routes/paths";
 import { type CarsApi } from "../cars/api";
 import { type ShiftReport, type ShiftReportApi } from "./api";
 import { ContributionMosaic } from "./contribution-mosaic";
+import { DriverCharts } from "./driver-charts";
 import { dayTotal, groupReportsByDate } from "./group-reports";
 import { shiftReportMessages } from "./messages";
 import { ShiftScene } from "./shift-scene";
 
 const createLinkClassName =
   `inline-flex min-h-touch items-center justify-center rounded-md bg-primary px-5 font-sans text-body tracking-body text-primary-foreground ${filledControlClassName}`;
+
+export const reportListPageSize = 8;
 
 function ShiftReportCard({
   carId,
@@ -76,7 +80,37 @@ export function ShiftReportList({
   const [plate, setPlate] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [reports, setReports] = useState<ShiftReport[]>([]);
+  const [visibleCount, setVisibleCount] = useState(reportListPageSize);
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const groups = useMemo(() => groupReportsByDate(reports), [reports]);
+  const visibleGroups = groups.slice(0, visibleCount);
+
+  useEffect(() => {
+    setVisibleCount(reportListPageSize);
+  }, [carId]);
+
+  useEffect(() => {
+    if (!viewport || visibleCount >= groups.length) {
+      return;
+    }
+
+    let queued = false;
+    function loadMore() {
+      if (!viewport || queued || viewport.clientHeight === 0) {
+        return;
+      }
+      const remaining = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+      if (remaining > 96) {
+        return;
+      }
+      queued = true;
+      setVisibleCount((current) => current + reportListPageSize);
+    }
+
+    loadMore();
+    viewport.addEventListener("scroll", loadMore, { passive: true });
+    return () => viewport.removeEventListener("scroll", loadMore);
+  }, [viewport, visibleCount, groups.length]);
 
   useEffect(() => {
     let active = true;
@@ -125,8 +159,8 @@ export function ShiftReportList({
   }, [api, carId, carsApi]);
 
   return (
-    <div className="grid h-full min-h-0 w-full min-w-0 flex-1 grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)] gap-4 overflow-hidden">
-      <div className="flex min-w-0 items-center justify-between gap-3">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-4 overflow-hidden">
+      <div className="flex shrink-0 min-w-0 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {plate ? (
             <>
@@ -151,43 +185,48 @@ export function ShiftReportList({
           {shiftReportMessages.create}
         </Link>
       </div>
-      <ContributionMosaic reports={reports} today={today} />
-      <ul className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-y-contain">
-        {groups.map((group) => {
-          const shifts = [group.day, group.night].filter((item): item is ShiftReport => item != null);
+      <ScrollArea viewportRef={setViewport} className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className="flex flex-col gap-4">
+        <ContributionMosaic reports={reports} today={today} />
+        <DriverCharts reports={reports} today={today} />
+        <ul aria-label={shiftReportMessages.reportList} className="flex shrink-0 flex-col gap-3">
+          {visibleGroups.map((group) => {
+            const shifts = [group.day, group.night].filter((item): item is ShiftReport => item != null);
 
-          return (
-            <li
-              key={group.dateKey}
-              className="flex min-h-16 shrink-0 items-stretch gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm"
-            >
-              <div className="flex shrink-0 items-center gap-3 px-1">
-                <div className="flex w-9 flex-col items-center justify-center">
-                  <span className="font-sans text-2xl font-semibold tabular-nums leading-none tracking-tight text-foreground">
-                    {shiftReportMessages.dateDay(group.date)}
-                  </span>
-                  <span className="mt-0.5 font-sans text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {shiftReportMessages.dateMonthShort(group.date)}
-                  </span>
+            return (
+              <li
+                key={group.dateKey}
+                className="flex min-h-16 shrink-0 items-stretch gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm"
+              >
+                <div className="flex shrink-0 items-center gap-3 px-1">
+                  <div className="flex w-9 flex-col items-center justify-center">
+                    <span className="font-sans text-2xl font-semibold tabular-nums leading-none tracking-tight text-foreground">
+                      {shiftReportMessages.dateDay(group.date)}
+                    </span>
+                    <span className="mt-0.5 font-sans text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {shiftReportMessages.dateMonthShort(group.date)}
+                    </span>
+                  </div>
+                  <p aria-label={shiftReportMessages.dayTotalAria(group.date, dayTotal(group))}>
+                    <MoneyAmount
+                      amount={shiftReportMessages.moneyAmount(dayTotal(group))}
+                      currency={shiftReportMessages.currency}
+                      slot={shiftReportMessages.moneySlot}
+                      className="font-sans text-lg font-semibold tracking-tight text-foreground"
+                    />
+                  </p>
                 </div>
-                <p aria-label={shiftReportMessages.dayTotalAria(group.date, dayTotal(group))}>
-                  <MoneyAmount
-                    amount={shiftReportMessages.moneyAmount(dayTotal(group))}
-                    currency={shiftReportMessages.currency}
-                    slot={shiftReportMessages.moneySlot}
-                    className="font-sans text-lg font-semibold tracking-tight text-foreground"
-                  />
-                </p>
-              </div>
-              <div className="flex min-w-0 flex-1 gap-2">
-                {shifts.map((report) => (
-                  <ShiftReportCard key={report.id} carId={carId} report={report} date={group.date} />
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                <div className="flex min-w-0 flex-1 gap-2">
+                  {shifts.map((report) => (
+                    <ShiftReportCard key={report.id} carId={carId} report={report} date={group.date} />
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        </div>
+      </ScrollArea>
     </div>
   );
 }

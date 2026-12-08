@@ -292,8 +292,9 @@ describe("index route", () => {
     await renderPath(paths.home);
 
     const homeText = await screen.findByText(homeMessages.ready);
-    expect(homeText.parentElement?.className).toContain("max-w-screen-xl");
-    expect(homeText.parentElement?.className).toContain(pageGutterClassName);
+    const homePage = homeText.closest(".max-w-screen-xl");
+    expect(homePage?.className).toContain(pageGutterClassName);
+    expect(homePage?.querySelector("[data-slot=scroll-area]")).toBeTruthy();
   });
 
   it("на четырёх экранах четыре вкладки, текущая одна и отличается", async () => {
@@ -700,7 +701,7 @@ describe("index route", () => {
       await reports.load();
       expect(reports.state.location.pathname).toBe(paths.shiftReportCreate.replace("$carId", "car-2"));
       const createSwitch = screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` });
-      expect(createSwitch.closest(".max-w-screen-xl")?.className).toContain("overflow-y-auto");
+      expect(createSwitch.closest(".max-w-screen-xl")?.querySelector("[data-slot=scroll-area]")).toBeTruthy();
       expect(screen.getByRole("button", { name: shiftReportMessages.create })).toBeTruthy();
 
       fireEvent.click(screen.getByRole("link", { name: navigationMessages.reports }));
