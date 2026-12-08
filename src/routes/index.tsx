@@ -199,6 +199,7 @@ function ShiftReportCreateRoute() {
 
   return (
     <ShiftReportPage
+      key={carId}
       carId={carId}
       today={new Date()}
       api={shiftReportApi}

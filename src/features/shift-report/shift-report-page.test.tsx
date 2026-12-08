@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { afterEach, describe, expect, it } from "vitest";
+import { paths } from "../../routes/paths";
 import { type CarsApi } from "../cars/api";
 import { ShiftReportRequestError, type ShiftReport, type ShiftReportApi, type ShiftReportInput } from "./api";
 import { type ShiftReportFieldErrors, type ShiftReportFormError } from "./field-errors";
@@ -128,7 +130,27 @@ function createMemoryApi(options?: {
 }
 
 function renderPage(api: ShiftReportApi, onCreated?: (reportId: string) => void) {
-  render(<ShiftReportPage carId={carId} today={today} api={api} carsApi={carsApi} onCreated={onCreated} />);
+  const rootRoute = createRootRoute();
+  const createRoutePage = createRoute({
+    getParentRoute: () => rootRoute,
+    path: paths.shiftReportCreate,
+    component: () => (
+      <ShiftReportPage carId={carId} today={today} api={api} carsApi={carsApi} onCreated={onCreated} />
+    ),
+  });
+  const listRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: paths.carReports,
+    component: () => <p>{shiftReportMessages.titleForCar(plate)}</p>,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([createRoutePage, listRoute]),
+    history: createMemoryHistory({
+      initialEntries: [paths.shiftReportCreate.replace("$carId", carId)],
+    }),
+  });
+
+  return { router, ...render(<RouterProvider router={router} />) };
 }
 
 function fileInputs() {
@@ -141,11 +163,10 @@ function chooseFile(input: HTMLInputElement, name: string) {
 }
 
 function chooseFiles(count: number) {
-  const inputs = fileInputs();
   for (let index = 0; index < count; index += 1) {
-    const input = inputs[index];
+    const input = fileInputs()[0];
     if (!input) {
-      continue;
+      break;
     }
     chooseFile(input, `photo-${index}.png`);
   }
@@ -167,6 +188,7 @@ function fillNumbers(values: Partial<Record<FieldKey, string>>) {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
 
 describe("shift report page", () => {
@@ -174,14 +196,21 @@ describe("shift report page", () => {
     const memory = createMemoryApi();
     renderPage(memory.api);
 
-    expect(await screen.findByText(plate)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) })).toBeTruthy();
+    expect(screen.getByRole("link", { name: shiftReportMessages.back }).getAttribute("href")).toBe(
+      paths.carReports.replace("$carId", carId),
+    );
+    expect(screen.getByRole("heading", { name: shiftReportMessages.onLine })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: shiftReportMessages.yandex })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: shiftReportMessages.cashSection })).toBeTruthy();
+    expect(screen.getByRole("button", { name: shiftReportMessages.addPhoto })).toBeTruthy();
     expect(screen.getByText(shiftReportMessages.dateLabel(today))).toBeTruthy();
     expect(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` })).toBeTruthy();
     expect(screen.getByText(shiftReportMessages.day)).toBeTruthy();
     expect(screen.getByText(shiftReportMessages.night)).toBeTruthy();
     expect(screen.getByRole("button", { name: shiftReportMessages.create }).className).toContain("min-h-touch");
-    expect(fileInputs()).toHaveLength(4);
-    expect(document.querySelectorAll('[data-slot="attachment"]')).toHaveLength(4);
+    expect(fileInputs()).toHaveLength(1);
+    expect(document.querySelectorAll('[data-slot="attachment"]')).toHaveLength(0);
     const mileageStart = numberField(shiftReportMessages.mileageStart);
     expect(mileageStart.className).toContain("min-h-touch");
     expect(mileageStart.getAttribute("type")).toBe("number");
@@ -192,7 +221,7 @@ describe("shift report page", () => {
   it("пустое поле и неполное фото не создают отчёт", async () => {
     const memory = createMemoryApi();
     renderPage(memory.api);
-    await screen.findByText(plate);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
 
     fillNumbers({ ...zeroValues(), mileageStart: "" });
     chooseFiles(4);
@@ -207,18 +236,19 @@ describe("shift report page", () => {
     expect(mileageStart.getAttribute("aria-invalid")).toBe("false");
     expect(mileageStart.className).not.toContain("border-destructive");
 
-    fireEvent.change(fileInputs()[3] as HTMLInputElement, { target: { files: [] } });
+    const removeButtons = screen.getAllByRole("button", { name: /^Удалить / });
+    fireEvent.click(removeButtons[removeButtons.length - 1] as HTMLButtonElement);
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
     expect(memory.calls.create).toBe(0);
-    expect(fileInputs()[3]?.getAttribute("aria-invalid")).toBe("true");
-    expect(fileInputs()[3]?.className).toContain("border-destructive");
+    expect(fileInputs()[0]?.getAttribute("aria-invalid")).toBe("true");
+    expect(fileInputs()[0]?.className).toContain("border-destructive");
     expect(screen.getAllByText(shiftReportMessages.photoMissing).length).toBeGreaterThan(0);
   });
 
   it("текст в числовое поле не попадает", async () => {
     const memory = createMemoryApi();
     renderPage(memory.api);
-    await screen.findByText(plate);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
 
     fillNumbers(zeroValues());
     const cash = numberField(shiftReportMessages.cash);
@@ -232,7 +262,7 @@ describe("shift report page", () => {
   it("ошибка поля с сервера подсвечивает это поле", async () => {
     const memory = createMemoryApi({ failure: { fields: { cash: "number" } } });
     renderPage(memory.api);
-    await screen.findByText(plate);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
 
     fillNumbers(zeroValues());
     chooseFiles(4);
@@ -276,7 +306,7 @@ describe("shift report page", () => {
     renderPage(memory.api, (reportId) => {
       opened.push(reportId);
     });
-    await screen.findByText(plate);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
     expect(document.querySelector("dl")).toBeNull();
 
     fillNumbers({
@@ -307,7 +337,7 @@ describe("shift report page", () => {
   it("будущий день уходит на сервер, ошибка смены показывается на форме", async () => {
     const memory = createMemoryApi({ failure: { form: "shift" } });
     renderPage(memory.api);
-    await screen.findByText(plate);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
 
     fillNumbers(zeroValues());
     chooseFiles(4);
@@ -354,7 +384,7 @@ describe("shift report page", () => {
       reports: [previousReport({ date: "2026-11-25", shift: "day", mileageEnd: 80, cashEnd: 15 })],
     });
     renderPage(memory.api);
-    await screen.findByText(plate);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
 
     fireEvent.click(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` }));
 
@@ -367,10 +397,56 @@ describe("shift report page", () => {
   it("итог за смену складывает б/н, нал, скидку и чай", async () => {
     const memory = createMemoryApi();
     renderPage(memory.api);
-    await screen.findByText(plate);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
 
     expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("0");
     fillNumbers({ cashless: "10", cash: "2.5", discount: "1", tip: "0.5", wash: "100" });
     expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("14");
+  });
+
+  it("добавляет до десяти маленьких фото", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fillNumbers(zeroValues());
+    chooseFiles(4);
+    expect(screen.getByRole("button", { name: shiftReportMessages.addPhoto }).className).toContain("size-20");
+    chooseFiles(6);
+
+    const images = document.querySelectorAll("img");
+    expect(images).toHaveLength(10);
+    expect(images[0]?.parentElement?.className).toContain("size-20");
+    expect(screen.queryByRole("button", { name: shiftReportMessages.addPhoto })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+    await waitFor(() => {
+      expect(memory.calls.create).toBe(1);
+    });
+    expect(memory.lastInput()?.photos).toHaveLength(10);
+  });
+
+  it("возвращает заполненные поля и фото после закрытия формы", async () => {
+    const memory = createMemoryApi({
+      reports: [previousReport({ date: "2026-11-24", shift: "night", mileageEnd: 120.5, cashEnd: 40 })],
+    });
+    const view = renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+    fillNumbers({ mileageStart: "5", cash: "15" });
+    chooseFile(fileInputs()[0] as HTMLInputElement, "осмотр.png");
+    await waitFor(() => {
+      expect(localStorage.getItem(`y-report.shift-report-draft.${carId}`)).toContain("осмотр.png");
+    });
+
+    view.unmount();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("5");
+    expect((numberField(shiftReportMessages.cash) as HTMLInputElement).value).toBe("15");
+    expect(screen.getByRole("img", { name: "осмотр.png" })).toBeTruthy();
+    await waitFor(() => {
+      expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("5");
+    });
   });
 });

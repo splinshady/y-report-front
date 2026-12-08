@@ -46,7 +46,10 @@ const api: ShiftReportApi = {
   async create() {
     return report;
   },
-  async readPhoto() {
+  async readPhoto(_reportId, slot) {
+    if (slot > 4) {
+      return null;
+    }
     return new Blob([Uint8Array.from([1, 2, 3])], { type: "image/png" });
   },
 };

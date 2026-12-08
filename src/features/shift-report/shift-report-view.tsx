@@ -18,9 +18,8 @@ import { cn } from "../../lib/utils";
 import { paths } from "../../routes/paths";
 import { type CarsApi } from "../cars/api";
 import { type ShiftReport, type ShiftReportApi } from "./api";
+import { shiftReportPhotoSlots } from "./field-errors";
 import { shiftReportMessages } from "./messages";
-
-const photoSlots = [1, 2, 3, 4] as const;
 
 function calendarDate(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -156,7 +155,7 @@ export function ShiftReportView({
 
         setReport(loaded);
         const urls: string[] = [];
-        for (const slot of photoSlots) {
+        for (const slot of shiftReportPhotoSlots) {
           const blob = await api.readPhoto(loaded.id, slot);
           if (!blob) {
             continue;

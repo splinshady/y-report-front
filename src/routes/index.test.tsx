@@ -737,7 +737,7 @@ describe("index route", () => {
     carsState.current = [{ id: "car-2", plate: "В002ВВ77", hasPhoto: false }];
 
     const reports = await renderPath(paths.shiftReportCreate.replace("$carId", "car-2"));
-    expect(await screen.findByText("В002ВВ77")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: shiftReportMessages.createForCar("В002ВВ77") })).toBeTruthy();
 
     for (const field of screen.getAllByRole("spinbutton")) {
       if (field.hasAttribute("readonly")) {
@@ -748,9 +748,11 @@ describe("index route", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: shiftReportMessages.cashless }), {
       target: { value: "7" },
     });
-    const files = [...document.querySelectorAll('input[type="file"]')] as HTMLInputElement[];
-    for (const input of files) {
-      fireEvent.change(input, { target: { files: [new File(["img"], "photo.png", { type: "image/png" })] } });
+    for (let index = 0; index < 4; index += 1) {
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(input, {
+        target: { files: [new File(["img"], `photo-${index}.png`, { type: "image/png" })] },
+      });
     }
 
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));

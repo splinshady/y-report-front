@@ -1,0 +1,118 @@
+import { type ShiftReportShift } from "./api";
+import { shiftReportEntryKeys, shiftReportPhotoMax, type ShiftReportEntryKey } from "./field-errors";
+
+export type ShiftReportDraftPhoto = {
+  name: string;
+  contentType: string;
+  data: string;
+};
+
+export type ShiftReportDraft = {
+  date: string;
+  shift: ShiftReportShift;
+  numbers: Record<ShiftReportEntryKey, string>;
+  touchedStart: { mileageStart: boolean; cashStart: boolean };
+  photos: ShiftReportDraftPhoto[];
+};
+
+const emptyNumbers: Record<ShiftReportEntryKey, string> = {
+  mileageStart: "",
+  mileageEnd: "",
+  cashless: "",
+  cash: "",
+  discount: "",
+  tip: "",
+  wash: "",
+  lineTime: "",
+  cashStart: "",
+  cashEnd: "",
+};
+
+function storageKey(carId: string) {
+  return `y-report.shift-report-draft.${carId}`;
+}
+
+function isPhoto(value: unknown): value is ShiftReportDraftPhoto {
+  if (value == null || typeof value !== "object") {
+    return false;
+  }
+  const photo = value as Partial<ShiftReportDraftPhoto>;
+  return typeof photo.name === "string" && typeof photo.contentType === "string" && typeof photo.data === "string";
+}
+
+function draftFromUnknown(value: unknown): ShiftReportDraft | null {
+  if (value == null || typeof value !== "object") {
+    return null;
+  }
+  const record = value as Partial<ShiftReportDraft>;
+  if (typeof record.date !== "string" || (record.shift !== "day" && record.shift !== "night")) {
+    return null;
+  }
+  const source = (record.numbers ?? {}) as Partial<Record<ShiftReportEntryKey, unknown>>;
+  const numbers = { ...emptyNumbers };
+  for (const key of shiftReportEntryKeys) {
+    const field = source[key];
+    numbers[key] = typeof field === "string" ? field : "";
+  }
+  const photos = Array.isArray(record.photos) ? record.photos.filter(isPhoto).slice(0, shiftReportPhotoMax) : [];
+  return {
+    date: record.date,
+    shift: record.shift,
+    numbers,
+    touchedStart: {
+      mileageStart: record.touchedStart?.mileageStart === true,
+      cashStart: record.touchedStart?.cashStart === true,
+    },
+    photos,
+  };
+}
+
+export function readShiftReportDraft(carId: string): ShiftReportDraft | null {
+  try {
+    const raw = localStorage.getItem(storageKey(carId));
+    if (!raw) {
+      return null;
+    }
+    return draftFromUnknown(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function writeShiftReportDraft(carId: string, draft: ShiftReportDraft) {
+  try {
+    localStorage.setItem(storageKey(carId), JSON.stringify(draft));
+  } catch {
+    try {
+      localStorage.setItem(storageKey(carId), JSON.stringify({ ...draft, photos: [] }));
+    } catch {
+      return;
+    }
+  }
+}
+
+export function clearShiftReportDraft(carId: string) {
+  try {
+    localStorage.removeItem(storageKey(carId));
+  } catch {
+    return;
+  }
+}
+
+export async function photoDraft(file: File): Promise<ShiftReportDraftPhoto> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return { name: file.name, contentType: file.type, data: btoa(binary) };
+}
+
+export function fileFromPhotoDraft(photo: ShiftReportDraftPhoto): File {
+  const binary = atob(photo.data);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return new File([bytes], photo.name, { type: photo.contentType });
+}

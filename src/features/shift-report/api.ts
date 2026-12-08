@@ -52,12 +52,7 @@ export type ShiftReportInput = {
   cashStart: number;
   cashEnd: number;
   shiftTotal: number;
-  photos: [
-    ShiftReportPhotoFile,
-    ShiftReportPhotoFile,
-    ShiftReportPhotoFile,
-    ShiftReportPhotoFile,
-  ];
+  photos: ShiftReportPhotoFile[];
 };
 
 export const shiftReportListSchema = z.object({
@@ -83,6 +78,12 @@ const shiftReportFieldsSchema = z.object({
   photo2: shiftReportFieldCodeSchema.optional(),
   photo3: shiftReportFieldCodeSchema.optional(),
   photo4: shiftReportFieldCodeSchema.optional(),
+  photo5: shiftReportFieldCodeSchema.optional(),
+  photo6: shiftReportFieldCodeSchema.optional(),
+  photo7: shiftReportFieldCodeSchema.optional(),
+  photo8: shiftReportFieldCodeSchema.optional(),
+  photo9: shiftReportFieldCodeSchema.optional(),
+  photo10: shiftReportFieldCodeSchema.optional(),
 });
 
 export const shiftReportErrorSchema = z.object({
@@ -108,7 +109,7 @@ export type ShiftReportApi = {
   readById: (reportId: string) => Promise<ShiftReport | null>;
   read: (carId: string, date: string, shift: ShiftReportShift) => Promise<ShiftReport | null>;
   create: (input: ShiftReportInput) => Promise<ShiftReport>;
-  readPhoto: (reportId: string, slot: 1 | 2 | 3 | 4) => Promise<Blob | null>;
+  readPhoto: (reportId: string, slot: number) => Promise<Blob | null>;
 };
 
 async function readJson(response: Response): Promise<unknown> {

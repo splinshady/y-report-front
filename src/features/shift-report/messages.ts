@@ -74,6 +74,9 @@ export const shiftReportMessages = {
   moneyAmount: (value: number) => new Intl.NumberFormat("ru-RU").format(value),
   moneySlot: new Intl.NumberFormat("ru-RU").format(15000),
   create: "Создать отчёт",
+  createForCar: (plate: string) => `Создать отчёт для ${plate}`,
+  addPhoto: "Загрузить фото",
+  removePhoto: (name: string) => `Удалить ${name}`,
   back: "Назад",
   titleForCar: (plate: string) => `Отчёты для ${plate}`,
   open: "Перейти",
@@ -88,7 +91,6 @@ export const shiftReportMessages = {
     image: "Нужно изображение",
   },
   photoMissing: "Добавьте фото",
-  photoSlot: (slot: 1 | 2 | 3 | 4) => `Фото ${slot}`,
   formError: {
     shift: "На эту смену нет утверждённой заявки",
     duplicate: "Отчёт на эту смену уже есть",
