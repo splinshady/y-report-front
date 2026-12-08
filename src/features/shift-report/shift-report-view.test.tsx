@@ -25,6 +25,8 @@ const report: ShiftReport = {
   lineTime: 8.5,
   cashStart: 50,
   cashEnd: 70,
+  fuel: 4,
+  cashTips: 15,
   shiftTotal: 7,
   driver: { name: "Анна", image: null },
 };
@@ -100,6 +102,9 @@ describe("shift report view", () => {
     expect(total.closest("div")?.parentElement?.textContent).toContain(shiftReportMessages.moneyAmount(7));
     expect(screen.getByText(shiftReportMessages.yandex)).toBeTruthy();
     expect(screen.getByText(shiftReportMessages.mileageForShift)).toBeTruthy();
+    expect(screen.getByText(shiftReportMessages.fuel)).toBeTruthy();
+    expect(screen.getByText(shiftReportMessages.cashTips)).toBeTruthy();
+    expect(screen.getByText(shiftReportMessages.cashTipsNote)).toBeTruthy();
     expect(screen.getAllByText(shiftReportMessages.moneyAmount(report.mileageEnd - report.mileageStart))).toHaveLength(
       2,
     );

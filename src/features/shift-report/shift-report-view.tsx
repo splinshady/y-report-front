@@ -4,7 +4,9 @@ import {
   BanknoteIcon,
   ClockIcon,
   CreditCardIcon,
+  CoinsIcon,
   DropletsIcon,
+  FuelIcon,
   GaugeIcon,
   HandCoinsIcon,
   RouteIcon,
@@ -217,6 +219,9 @@ export function ShiftReportView({
           <StatTile label={shiftReportMessages.lineTime} value={figure(report.lineTime)} icon={ClockIcon} />
           <StatTile label={shiftReportMessages.wash} value={figure(report.wash)} icon={DropletsIcon} />
           <div className="col-span-2">
+            <StatTile label={shiftReportMessages.fuel} value={money(report.fuel)} icon={FuelIcon} />
+          </div>
+          <div className="col-span-2">
             <StatTile
               label={shiftReportMessages.mileageForShift}
               value={figure(mileageForShift)}
@@ -255,6 +260,16 @@ export function ShiftReportView({
         <div className="grid grid-cols-2 gap-2">
           <StatTile label={shiftReportMessages.cashStart} value={money(report.cashStart)} icon={WalletIcon} />
           <StatTile label={shiftReportMessages.cashEnd} value={money(report.cashEnd)} icon={WalletIcon} />
+          {report.cashTips != null ? (
+            <div className="col-span-2 flex flex-col gap-1">
+              <StatTile
+                label={shiftReportMessages.cashTips}
+                value={money(report.cashTips)}
+                icon={CoinsIcon}
+              />
+              <p className="px-1.5 font-sans text-sm leading-5 text-muted-foreground">{shiftReportMessages.cashTipsNote}</p>
+            </div>
+          ) : null}
         </div>
       </section>
 

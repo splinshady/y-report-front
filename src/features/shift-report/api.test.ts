@@ -17,6 +17,8 @@ const savedReport = {
   lineTime: 8.5,
   cashStart: 50,
   cashEnd: 70,
+  fuel: 4,
+  cashTips: 15,
   shiftTotal: 7,
   driver: { name: "Анна", image: null },
 };
@@ -55,6 +57,8 @@ describe("shiftReportApi", () => {
       lineTime: savedReport.lineTime,
       cashStart: savedReport.cashStart,
       cashEnd: savedReport.cashEnd,
+      fuel: savedReport.fuel,
+      cashTips: savedReport.cashTips,
       shiftTotal: savedReport.shiftTotal,
       photos,
     };
@@ -123,6 +127,8 @@ describe("shiftReportApi", () => {
         lineTime: 0,
         cashStart: 0,
         cashEnd: 0,
+        fuel: 0,
+        cashTips: 0,
         shiftTotal: 0,
         photos: [
           { contentType: "image/png", data: "aa" },

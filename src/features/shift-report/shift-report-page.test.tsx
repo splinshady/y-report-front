@@ -23,6 +23,8 @@ const fieldLabels = {
   lineTime: shiftReportMessages.lineTime,
   cashStart: shiftReportMessages.cashStart,
   cashEnd: shiftReportMessages.cashEnd,
+  fuel: shiftReportMessages.fuel,
+  cashTips: shiftReportMessages.cashTips,
   shiftTotal: shiftReportMessages.shiftTotal,
 } as const;
 
@@ -44,6 +46,8 @@ function zeroValues(): Record<FieldKey, string> {
     lineTime: "0",
     cashStart: "0",
     cashEnd: "0",
+    fuel: "0",
+    cashTips: "0",
     shiftTotal: "0",
   };
 }
@@ -62,6 +66,8 @@ function previousReport(partial: Pick<ShiftReport, "date" | "shift"> & Partial<S
     lineTime: 0,
     cashStart: 3,
     cashEnd: 40,
+    fuel: 0,
+    cashTips: null,
     shiftTotal: 0,
     driver: { name: "Анна", image: null },
     ...partial,
@@ -112,6 +118,8 @@ function createMemoryApi(options?: {
         lineTime: input.lineTime,
         cashStart: input.cashStart,
         cashEnd: input.cashEnd,
+        fuel: input.fuel,
+        cashTips: input.cashTips,
         shiftTotal: input.shiftTotal,
         driver: { name: "Анна", image: null },
       };
@@ -214,7 +222,11 @@ describe("shift report page", () => {
     const mileageStart = numberField(shiftReportMessages.mileageStart);
     expect(mileageStart.className).toContain("min-h-touch");
     expect(mileageStart.getAttribute("type")).toBe("number");
-    expect(numberField(shiftReportMessages.shiftTotal).hasAttribute("readonly")).toBe(true);
+    expect(numberField(shiftReportMessages.shiftTotal).hasAttribute("readonly")).toBe(false);
+    expect(screen.getByText(shiftReportMessages.cashTipsNote)).toBeTruthy();
+    expect(numberField(shiftReportMessages.mileageStart).parentElement?.querySelector("[data-field-error]")?.className).toContain(
+      "min-h-5",
+    );
     expect((document.querySelector('input[type="date"]') as HTMLInputElement).type).toBe("date");
   });
 
@@ -293,6 +305,8 @@ describe("shift report page", () => {
       lineTime: 9,
       cashStart: 9,
       cashEnd: 9,
+      fuel: 9,
+      cashTips: 9,
       shiftTotal: 9,
       photos: [
         { contentType: "image/png", data: "aa" },
@@ -318,6 +332,7 @@ describe("shift report page", () => {
       tip: "1",
     });
     expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("7");
+    fireEvent.change(numberField(shiftReportMessages.cashTips), { target: { value: "" } });
     chooseFiles(4);
     fireEvent.click(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` }));
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
@@ -328,6 +343,7 @@ describe("shift report page", () => {
     });
     expect(memory.lastInput()?.shift).toBe("night");
     expect(memory.lastInput()?.shiftTotal).toBe(7);
+    expect(memory.lastInput()?.cashTips).toBeNull();
     expect(memory.lastInput()?.mileageStart).toBe(0);
     expect(memory.lastInput()?.mileageEnd).toBe(-1.5);
     expect(memory.lastInput()?.photos).toHaveLength(4);
@@ -367,6 +383,7 @@ describe("shift report page", () => {
     await waitFor(() => {
       expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("120.5");
       expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("40");
+      expect((numberField(shiftReportMessages.cashEnd) as HTMLInputElement).value).toBe("40");
     });
 
     fireEvent.change(numberField(shiftReportMessages.mileageStart), { target: { value: "5" } });
@@ -402,6 +419,51 @@ describe("shift report page", () => {
     expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("0");
     fillNumbers({ cashless: "10", cash: "2.5", discount: "1", tip: "0.5", wash: "100" });
     expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("14");
+    expect((numberField(shiftReportMessages.cashEnd) as HTMLInputElement).value).toBe("-97.5");
+  });
+
+  it("нал конец считает начало, нал яндекса и мойку и сбрасывает ручное значение", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fillNumbers({ cashStart: "100", cash: "20", wash: "5" });
+    const cashEnd = numberField(shiftReportMessages.cashEnd) as HTMLInputElement;
+    expect(cashEnd.value).toBe("115");
+
+    fireEvent.change(cashEnd, { target: { value: "50" } });
+    fillNumbers({ mileageEnd: "9" });
+    expect(cashEnd.value).toBe("50");
+
+    fillNumbers({ wash: "15" });
+    expect(cashEnd.value).toBe("105");
+  });
+
+  it("ручной итог сбрасывается в блоке Яндекс, а прокрутка не меняет число", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fillNumbers({ cashless: "10", cash: "2" });
+    const total = numberField(shiftReportMessages.shiftTotal) as HTMLInputElement;
+    fireEvent.change(total, { target: { value: "20" } });
+    fillNumbers({ wash: "100" });
+    expect(total.value).toBe("20");
+
+    fillNumbers({ cash: "5" });
+    expect(total.value).toBe("15");
+    fireEvent.change(total, { target: { value: "20" } });
+
+    total.focus();
+    const focusedWheel = new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true });
+    total.dispatchEvent(focusedWheel);
+    expect(focusedWheel.defaultPrevented).toBe(true);
+    expect(total.value).toBe("20");
+
+    total.blur();
+    const idleWheel = new WheelEvent("wheel", { deltaY: 120, cancelable: true, bubbles: true });
+    total.dispatchEvent(idleWheel);
+    expect(idleWheel.defaultPrevented).toBe(false);
   });
 
   it("добавляет до десяти маленьких фото", async () => {

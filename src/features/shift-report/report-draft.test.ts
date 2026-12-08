@@ -12,6 +12,8 @@ const numbers = {
   lineTime: "",
   cashStart: "",
   cashEnd: "",
+  fuel: "",
+  cashTips: "",
 };
 
 afterEach(() => {
@@ -25,6 +27,8 @@ describe("shift report draft", () => {
       date: "2026-11-25",
       shift: "night",
       numbers,
+      shiftTotal: null,
+      manualCashEnd: null,
       touchedStart: { mileageStart: true, cashStart: false },
       photos: [photo],
     });

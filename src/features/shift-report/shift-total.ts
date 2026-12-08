@@ -25,3 +25,8 @@ export function shiftReportTotal(values: Record<ShiftTotalKey, string>): number 
   const raw = totalKeys.reduce((sum, key) => sum + addend(values[key]), 0);
   return Number(formatShiftReportTotal(raw));
 }
+
+export function shiftReportCashEnd(values: { cashStart: string; cash: string; wash: string }): number {
+  const raw = addend(values.cashStart) + addend(values.cash) - addend(values.wash);
+  return Number(formatShiftReportTotal(raw));
+}

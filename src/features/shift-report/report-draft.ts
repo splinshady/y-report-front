@@ -11,6 +11,8 @@ export type ShiftReportDraft = {
   date: string;
   shift: ShiftReportShift;
   numbers: Record<ShiftReportEntryKey, string>;
+  shiftTotal: string | null;
+  manualCashEnd: string | null;
   touchedStart: { mileageStart: boolean; cashStart: boolean };
   photos: ShiftReportDraftPhoto[];
 };
@@ -26,6 +28,8 @@ const emptyNumbers: Record<ShiftReportEntryKey, string> = {
   lineTime: "",
   cashStart: "",
   cashEnd: "",
+  fuel: "",
+  cashTips: "",
 };
 
 function storageKey(carId: string) {
@@ -59,6 +63,8 @@ function draftFromUnknown(value: unknown): ShiftReportDraft | null {
     date: record.date,
     shift: record.shift,
     numbers,
+    shiftTotal: typeof record.shiftTotal === "string" ? record.shiftTotal : null,
+    manualCashEnd: typeof record.manualCashEnd === "string" ? record.manualCashEnd : null,
     touchedStart: {
       mileageStart: record.touchedStart?.mileageStart === true,
       cashStart: record.touchedStart?.cashStart === true,

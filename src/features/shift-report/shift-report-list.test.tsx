@@ -22,6 +22,8 @@ function report(partial: Pick<ShiftReport, "id" | "date" | "shift" | "wash" | "s
     lineTime: 0,
     cashStart: 0,
     cashEnd: 0,
+    fuel: 0,
+    cashTips: null,
     ...partial,
   };
 }

@@ -21,6 +21,8 @@ export const shiftReportSchema = z.object({
   lineTime: z.number(),
   cashStart: z.number(),
   cashEnd: z.number(),
+  fuel: z.number(),
+  cashTips: z.number().nullable(),
   shiftTotal: z.number(),
   driver: z.object({
     name: z.string(),
@@ -51,6 +53,8 @@ export type ShiftReportInput = {
   lineTime: number;
   cashStart: number;
   cashEnd: number;
+  fuel: number;
+  cashTips: number | null;
   shiftTotal: number;
   photos: ShiftReportPhotoFile[];
 };
@@ -73,6 +77,8 @@ const shiftReportFieldsSchema = z.object({
   lineTime: shiftReportFieldCodeSchema.optional(),
   cashStart: shiftReportFieldCodeSchema.optional(),
   cashEnd: shiftReportFieldCodeSchema.optional(),
+  fuel: shiftReportFieldCodeSchema.optional(),
+  cashTips: shiftReportFieldCodeSchema.optional(),
   shiftTotal: shiftReportFieldCodeSchema.optional(),
   photo1: shiftReportFieldCodeSchema.optional(),
   photo2: shiftReportFieldCodeSchema.optional(),

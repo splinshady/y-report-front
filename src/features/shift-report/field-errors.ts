@@ -9,9 +9,13 @@ export const shiftReportEntryKeys = [
   "lineTime",
   "cashStart",
   "cashEnd",
+  "fuel",
+  "cashTips",
 ] as const;
 
 export const shiftReportNumberKeys = [...shiftReportEntryKeys, "shiftTotal"] as const;
+
+const optionalEntryKeys = new Set<ShiftReportEntryKey>(["cashTips"]);
 
 const shiftReportNumberDraft = /^-?\d*\.?\d*$/;
 
@@ -92,7 +96,9 @@ export function shiftReportFieldErrors(input: {
   for (const key of shiftReportEntryKeys) {
     const value = input.numbers[key].trim();
     if (value.length === 0) {
-      fields[key] = "required";
+      if (!optionalEntryKeys.has(key)) {
+        fields[key] = "required";
+      }
       continue;
     }
     if (!Number.isFinite(Number(value))) {

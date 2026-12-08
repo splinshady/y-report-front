@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, PlusIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ShiftSwitch } from "../../components/shift-switch";
 import { Button } from "../../components/ui/button";
 import { FieldLabel } from "../../components/ui/field-label";
@@ -39,11 +39,12 @@ import {
   readShiftReportDraft,
   writeShiftReportDraft,
 } from "./report-draft";
-import { shiftReportTotal } from "./shift-total";
+import { formatShiftReportTotal, shiftReportCashEnd, shiftReportTotal } from "./shift-total";
 
-const lineFields = ["mileageStart", "mileageEnd", "lineTime", "wash"] as const satisfies readonly ShiftReportEntryKey[];
+const lineFields = ["mileageStart", "mileageEnd", "lineTime", "wash", "fuel"] as const satisfies readonly ShiftReportEntryKey[];
 const yandexFields = ["cashless", "cash", "discount", "tip"] as const satisfies readonly ShiftReportEntryKey[];
 const cashFields = ["cashStart", "cashEnd"] as const satisfies readonly ShiftReportEntryKey[];
+const cashEndInputs = ["cashStart", "cash", "wash"] as const satisfies readonly ShiftReportEntryKey[];
 
 const emptyNumbers: Record<ShiftReportEntryKey, string> = {
   mileageStart: "",
@@ -56,7 +57,59 @@ const emptyNumbers: Record<ShiftReportEntryKey, string> = {
   lineTime: "",
   cashStart: "",
   cashEnd: "",
+  fuel: "",
+  cashTips: "",
 };
+
+function NumberInput(props: ComponentProps<typeof Input>) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    const blockWheel = (event: WheelEvent) => {
+      if (document.activeElement === element) {
+        event.preventDefault();
+      }
+    };
+    element.addEventListener("wheel", blockWheel, { passive: false });
+    return () => element.removeEventListener("wheel", blockWheel);
+  }, []);
+  return <Input ref={ref} {...props} />;
+}
+
+function totalText(manual: string | null, values: Record<ShiftReportEntryKey, string>) {
+  return manual ?? formatShiftReportTotal(shiftReportTotal(values));
+}
+
+function cashEndText(manual: string | null, values: Record<ShiftReportEntryKey, string>) {
+  return manual ?? formatShiftReportTotal(shiftReportCashEnd(values));
+}
+
+function withTotalError(fields: ShiftReportFieldErrors, value: string): ShiftReportFieldErrors {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return { ...fields, shiftTotal: "required" };
+  }
+  if (!Number.isFinite(Number(trimmed))) {
+    return { ...fields, shiftTotal: "number" };
+  }
+  return fields;
+}
+
+function FieldErrorLine({ id, code }: { id: string; code: ShiftReportFieldCode | null }) {
+  return (
+    <p
+      id={id}
+      data-field-error=""
+      aria-hidden={code == null || undefined}
+      className={cn("min-h-5 font-sans text-sm leading-5 text-destructive", code == null && "invisible")}
+    >
+      {code ? shiftReportMessages.fieldError[code] : "\u00a0"}
+    </p>
+  );
+}
 
 const untouchedStart = { mileageStart: false, cashStart: false };
 
@@ -186,6 +239,8 @@ export function ShiftReportPage({
   const [date, setDate] = useState(() => storedDraft?.date ?? shiftReportDateKey(today));
   const [shift, setShift] = useState<ShiftReportShift>(() => storedDraft?.shift ?? "day");
   const [numbers, setNumbers] = useState(() => storedDraft?.numbers ?? emptyNumbers);
+  const [manualTotal, setManualTotal] = useState<string | null>(() => storedDraft?.shiftTotal ?? null);
+  const [manualCashEnd, setManualCashEnd] = useState<string | null>(() => storedDraft?.manualCashEnd ?? null);
   const [reports, setReports] = useState<ShiftReport[]>([]);
   const [touchedStart, setTouchedStart] = useState(() => storedDraft?.touchedStart ?? untouchedStart);
   const [photoFiles, setPhotoFiles] = useState<File[]>(() =>
@@ -198,7 +253,8 @@ export function ShiftReportPage({
   const [saving, setSaving] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const visibleDate = calendarDate(date);
-  const total = shiftReportTotal(numbers);
+  const shownTotal = totalText(manualTotal, numbers);
+  const shownCashEnd = cashEndText(manualCashEnd, numbers);
   const shownErrors: ShiftReportFieldErrors = attempted ? { ...clientErrors, ...serverErrors } : serverErrors;
   const shiftRejected = formError === "shift" || formError === "duplicate";
 
@@ -237,6 +293,7 @@ export function ShiftReportPage({
 
   useEffect(() => {
     const previous = previousShiftReport(reports, date, shift);
+    let cashStartChanged = false;
     setNumbers((current) => {
       const mileageStart = touchedStart.mileageStart
         ? current.mileageStart
@@ -251,14 +308,18 @@ export function ShiftReportPage({
       if (mileageStart === current.mileageStart && cashStart === current.cashStart) {
         return current;
       }
+      cashStartChanged = cashStart !== current.cashStart;
 
       return { ...current, mileageStart, cashStart };
     });
+    if (cashStartChanged) {
+      setManualCashEnd(null);
+    }
   }, [date, reports, shift, touchedStart]);
 
   useEffect(() => {
     let active = true;
-    const fields = { date, shift, numbers, touchedStart };
+    const fields = { date, shift, numbers, touchedStart, shiftTotal: manualTotal, manualCashEnd };
     const saved = readShiftReportDraft(carId);
     writeShiftReportDraft(carId, { ...fields, photos: saved?.photos ?? [] });
     void Promise.all(photoFiles.map((file) => photoDraft(file))).then((photos) => {
@@ -270,29 +331,36 @@ export function ShiftReportPage({
     return () => {
       active = false;
     };
-  }, [carId, date, shift, numbers, touchedStart, photoFiles]);
+  }, [carId, date, shift, numbers, touchedStart, photoFiles, manualTotal, manualCashEnd]);
 
   function errorsFor(
     nextDate: string,
     nextNumbers: Record<ShiftReportEntryKey, string>,
     nextPhotos: readonly (File | null)[],
+    nextTotal: string,
+    nextCashEnd: string,
   ) {
-    return shiftReportFieldErrors({
-      date: nextDate,
-      numbers: nextNumbers,
-      photos: nextPhotos,
-    });
+    return withTotalError(
+      shiftReportFieldErrors({
+        date: nextDate,
+        numbers: { ...nextNumbers, cashEnd: nextCashEnd },
+        photos: nextPhotos,
+      }),
+      nextTotal,
+    );
   }
 
   function publishClientErrors(
     nextDate: string,
     nextNumbers: Record<ShiftReportEntryKey, string>,
     nextPhotos: readonly (File | null)[],
+    nextTotal: string,
+    nextCashEnd: string,
   ) {
     if (!attempted) {
       return;
     }
-    setClientErrors(errorsFor(nextDate, nextNumbers, nextPhotos));
+    setClientErrors(errorsFor(nextDate, nextNumbers, nextPhotos, nextTotal, nextCashEnd));
   }
 
   async function submitCreate() {
@@ -300,7 +368,7 @@ export function ShiftReportPage({
       return;
     }
 
-    const nextErrors = errorsFor(date, numbers, photoFiles);
+    const nextErrors = errorsFor(date, numbers, photoFiles, shownTotal, shownCashEnd);
     setAttempted(true);
     setClientErrors(nextErrors);
     setServerErrors({});
@@ -320,8 +388,10 @@ export function ShiftReportPage({
     const wash = parsedNumber(numbers.wash);
     const lineTime = parsedNumber(numbers.lineTime);
     const cashStart = parsedNumber(numbers.cashStart);
-    const cashEnd = parsedNumber(numbers.cashEnd);
-    const shiftTotal = shiftReportTotal(numbers);
+    const cashEnd = parsedNumber(shownCashEnd);
+    const fuel = parsedNumber(numbers.fuel);
+    const cashTips = parsedNumber(numbers.cashTips);
+    const shiftTotal = parsedNumber(shownTotal);
     if (
       mileageStart == null ||
       mileageEnd == null ||
@@ -333,6 +403,8 @@ export function ShiftReportPage({
       lineTime == null ||
       cashStart == null ||
       cashEnd == null ||
+      fuel == null ||
+      shiftTotal == null ||
       photoFiles.length < shiftReportPhotoMin
     ) {
       return;
@@ -354,6 +426,8 @@ export function ShiftReportPage({
         lineTime,
         cashStart,
         cashEnd,
+        fuel,
+        cashTips,
         shiftTotal,
         photos: await Promise.all(photoFiles.map((file) => readPhotoFile(file))),
       });
@@ -397,7 +471,7 @@ export function ShiftReportPage({
       return cleared;
     });
     setFormError(null);
-    publishClientErrors(date, numbers, next);
+    publishClientErrors(date, numbers, next, shownTotal, shownCashEnd);
   }
 
   function addPhoto(file: File | null) {
@@ -413,17 +487,20 @@ export function ShiftReportPage({
 
   function numberControl(key: ShiftReportEntryKey) {
     const error = numberError(key);
+    const noteId = `${fieldId(key)}-note`;
+    const errorId = `${fieldId(key)}-error`;
+    const describedBy = [key === "cashTips" ? noteId : null, error ? errorId : null].filter(Boolean).join(" ");
     return (
       <div key={key} className="grid min-w-0 gap-1.5">
         <FieldLabel htmlFor={fieldId(key)}>{shiftReportMessages[key]}</FieldLabel>
-        <Input
+        <NumberInput
           id={fieldId(key)}
           type="number"
           inputMode="decimal"
           step="any"
-          value={numbers[key]}
+          value={key === "cashEnd" ? shownCashEnd : numbers[key]}
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${fieldId(key)}-error` : undefined}
+          aria-describedby={describedBy.length > 0 ? describedBy : undefined}
           onKeyDown={(event) => {
             if (event.key === "e" || event.key === "E" || event.key === "+") {
               event.preventDefault();
@@ -435,21 +512,39 @@ export function ShiftReportPage({
               return;
             }
             const nextNumbers = { ...numbers, [key]: accepted };
+            const nextManual = yandexFields.some((field) => field === key) ? null : manualTotal;
+            const nextManualCashEnd = key === "cashEnd" ? accepted : cashEndInputs.some((field) => field === key) ? null : manualCashEnd;
             setNumbers(nextNumbers);
+            if (nextManual !== manualTotal) {
+              setManualTotal(null);
+            }
+            if (nextManualCashEnd !== manualCashEnd) {
+              setManualCashEnd(nextManualCashEnd);
+            }
             if (key === "mileageStart" || key === "cashStart") {
               setTouchedStart((current) => ({ ...current, [key]: true }));
             }
-            setServerErrors((current) => withoutField(current, key));
+            setServerErrors((current) => {
+              const cleared = withoutField(current, key);
+              return nextManualCashEnd !== manualCashEnd ? withoutField(cleared, "cashEnd") : cleared;
+            });
             setFormError(null);
-            publishClientErrors(date, nextNumbers, photoFiles);
+            publishClientErrors(
+              date,
+              nextNumbers,
+              photoFiles,
+              totalText(nextManual, nextNumbers),
+              cashEndText(nextManualCashEnd, nextNumbers),
+            );
           }}
           className={cn("bg-background", controlClass(Boolean(error)))}
         />
-        {error ? (
-          <p id={`${fieldId(key)}-error`} className="font-sans text-sm text-destructive">
-            {shiftReportMessages.fieldError[error]}
+        {key === "cashTips" ? (
+          <p id={noteId} className="font-sans text-sm leading-5 text-muted-foreground">
+            {shiftReportMessages.cashTipsNote}
           </p>
         ) : null}
+        <FieldErrorLine id={errorId} code={error} />
       </div>
     );
   }
@@ -484,15 +579,11 @@ export function ShiftReportPage({
               setDate(nextDate);
               setServerErrors((current) => withoutField(current, "date"));
               setFormError(null);
-              publishClientErrors(nextDate, numbers, photoFiles);
+              publishClientErrors(nextDate, numbers, photoFiles, shownTotal, shownCashEnd);
             }}
             className={cn("bg-background", controlClass(Boolean(shownErrors.date) || shiftRejected))}
           />
-          {shownErrors.date ? (
-            <p id="shift-report-date-error" className="font-sans text-sm text-destructive">
-              {shiftReportMessages.fieldError[shownErrors.date]}
-            </p>
-          ) : null}
+          <FieldErrorLine id="shift-report-date-error" code={shownErrors.date ?? null} />
         </div>
         <ShiftSwitch
           value={shift}
@@ -527,26 +618,40 @@ export function ShiftReportPage({
 
         <section className="flex flex-col gap-2">
           <SectionLabel>{shiftReportMessages.cashSection}</SectionLabel>
-          <div className="grid grid-cols-2 gap-2">{cashFields.map((key) => numberControl(key))}</div>
+          <div className="grid grid-cols-2 gap-2">
+            {cashFields.map((key) => numberControl(key))}
+            <div className="col-span-2">{numberControl("cashTips")}</div>
+          </div>
         </section>
 
         <div className="grid gap-1.5 rounded-2xl bg-muted px-3.5 py-3.5">
           <FieldLabel htmlFor={fieldId("shiftTotal")}>{shiftReportMessages.shiftTotal}</FieldLabel>
-          <Input
+          <NumberInput
             id={fieldId("shiftTotal")}
             type="number"
             inputMode="decimal"
-            readOnly
-            value={String(total)}
+            step="any"
+            value={shownTotal}
             aria-invalid={Boolean(shownErrors.shiftTotal)}
             aria-describedby={shownErrors.shiftTotal ? `${fieldId("shiftTotal")}-error` : undefined}
+            onKeyDown={(event) => {
+              if (event.key === "e" || event.key === "E" || event.key === "+") {
+                event.preventDefault();
+              }
+            }}
+            onChange={(event) => {
+              const accepted = acceptShiftReportNumber(event.target.value);
+              if (accepted == null) {
+                return;
+              }
+              setManualTotal(accepted);
+              setServerErrors((current) => withoutField(current, "shiftTotal"));
+              setFormError(null);
+              publishClientErrors(date, numbers, photoFiles, accepted, shownCashEnd);
+            }}
             className={cn("bg-background text-2xl font-semibold", controlClass(Boolean(shownErrors.shiftTotal)))}
           />
-          {shownErrors.shiftTotal ? (
-            <p id={`${fieldId("shiftTotal")}-error`} className="font-sans text-sm text-destructive">
-              {shiftReportMessages.fieldError[shownErrors.shiftTotal]}
-            </p>
-          ) : null}
+          <FieldErrorLine id={`${fieldId("shiftTotal")}-error`} code={shownErrors.shiftTotal ?? null} />
         </div>
 
         <div className="flex flex-wrap gap-2">

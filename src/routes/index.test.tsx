@@ -68,6 +68,8 @@ const { signInSocial, sessionState, clientOptions, taxiParkState, carsState, rep
         lineTime: number;
         cashStart: number;
         cashEnd: number;
+        fuel: number;
+        cashTips: number | null;
         shiftTotal: number;
         driver: { name: string; image: string | null };
       }[],
@@ -98,6 +100,8 @@ vi.mock("../features/shift-report/api", async (importOriginal) => {
         lineTime: number;
         cashStart: number;
         cashEnd: number;
+        fuel: number;
+        cashTips: number | null;
         shiftTotal: number;
       }) => {
         const report = {
@@ -115,6 +119,8 @@ vi.mock("../features/shift-report/api", async (importOriginal) => {
           lineTime: input.lineTime,
           cashStart: input.cashStart,
           cashEnd: input.cashEnd,
+          fuel: input.fuel,
+          cashTips: input.cashTips,
           shiftTotal: input.shiftTotal,
           driver: {
             name: sessionState.current?.user.name ?? "",
@@ -671,6 +677,8 @@ describe("index route", () => {
         lineTime: 8,
         cashStart: 9,
         cashEnd: 10,
+        fuel: 0,
+        cashTips: null,
         shiftTotal: 11,
         driver: { name: "Мария Соколова", image: null },
       },

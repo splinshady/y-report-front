@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shiftReportTotal } from "./shift-total";
+import { shiftReportCashEnd, shiftReportTotal } from "./shift-total";
 
 const empty = { cashless: "", cash: "", discount: "", tip: "" };
 
@@ -12,5 +12,14 @@ describe("shift report total", () => {
   it("пустое и незаконченное слагаемое считает нулём", () => {
     expect(shiftReportTotal(empty)).toBe(0);
     expect(shiftReportTotal({ ...empty, cashless: "-", cash: ".", discount: "4" })).toBe(4);
+  });
+});
+
+describe("cash end", () => {
+  it("считает нал начало + нал − мойка", () => {
+    expect(shiftReportCashEnd({ cashStart: "100", cash: "20", wash: "5" })).toBe(115);
+    expect(shiftReportCashEnd({ cashStart: "10", cash: "0.2", wash: "0.1" })).toBe(10.1);
+    expect(shiftReportCashEnd({ cashStart: "", cash: "", wash: "" })).toBe(0);
+    expect(shiftReportCashEnd({ cashStart: "4", cash: "-", wash: "." })).toBe(4);
   });
 });
