@@ -47,6 +47,7 @@ export const scheduleMessages = {
   approvedBy: "Утвердил",
   previousMonth: "Предыдущий месяц",
   nextMonth: "Следующий месяц",
+  weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
   monthLabel: (year: number, monthIndex: number) => `${monthNames[monthIndex]} ${year}`,
   dayLabel: (date: Date) =>
     `${date.getDate()} ${monthNamesGenitive[date.getMonth()]} ${date.getFullYear()}`,

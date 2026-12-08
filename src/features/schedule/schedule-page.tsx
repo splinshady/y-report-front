@@ -234,40 +234,45 @@ function calendarModifiers(assignments: ScheduleAssignments, shifts: readonly Sh
   };
 }
 
-function isSavedShift(status: ShiftStatus | undefined) {
-  return status === "requested" || status === "approved";
-}
-
 const overviewAssignments = createContext<ScheduleAssignments>({});
 
-function OverviewDay({ day, children, className, ...props }: DayProps) {
+function weekdayLabel(date: Date): string {
+  return scheduleMessages.weekdays[(date.getDay() + 6) % 7] ?? scheduleMessages.weekdays[0];
+}
+
+function OverviewDay({ day, modifiers, children, className, ...props }: DayProps) {
   const assignment = useContext(overviewAssignments)[day.isoDate];
-  const dayStatus = assignment?.day?.status;
-  const nightStatus = assignment?.night?.status;
-  const split = isSavedShift(dayStatus) && isSavedShift(nightStatus) && dayStatus && nightStatus;
-  const single = split
-    ? null
-    : dayStatus
-      ? assignmentClassName({ shift: "day", status: dayStatus })
-      : nightStatus
-        ? assignmentClassName({ shift: "night", status: nightStatus })
-        : null;
+  const dayApproved = assignment?.day?.status === "approved";
+  const nightApproved = assignment?.night?.status === "approved";
+  const isToday = Boolean(modifiers.today);
+  const marked = dayApproved || nightApproved;
+  const circle = [
+    "relative flex size-8 items-center justify-center rounded-full text-[0.8rem] leading-none tabular-nums",
+    isToday
+      ? "bg-primary font-medium text-primary-foreground"
+      : modifiers.outside
+        ? "text-muted-foreground"
+        : "text-foreground",
+    !isToday && dayApproved && !nightApproved ? "bg-approved-day/40" : "",
+    !isToday && nightApproved && !dayApproved ? "bg-approved-night/40" : "",
+    !isToday && dayApproved && nightApproved ? "bg-secondary ring-1 ring-border" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <td {...props} className={`relative overflow-hidden ${className ?? ""}`}>
-      {split ? (
-        <>
-          <span
-            className={`absolute inset-0 ${assignmentClassName({ shift: "day", status: dayStatus })} [clip-path:polygon(0_0,100%_0,0_100%)]`}
-          />
-          <span
-            className={`absolute inset-0 ${assignmentClassName({ shift: "night", status: nightStatus })} [clip-path:polygon(100%_0,100%_100%,0_100%)]`}
-          />
-        </>
-      ) : single ? (
-        <span className={`absolute inset-0 ${single}`} />
-      ) : null}
-      <span className="relative z-10">{children}</span>
+    <td {...props} className={["p-0 text-center align-middle", className].filter(Boolean).join(" ")}>
+      <span className="flex size-(--cell-size) items-center justify-center">
+        <span className={circle}>
+          {children}
+          {marked ? (
+            <span className="absolute inset-x-0 bottom-0.5 flex items-center justify-center gap-0.5">
+              {dayApproved ? <span data-shift-dot="day" className="size-1 rounded-full bg-approved-day" /> : null}
+              {nightApproved ? <span data-shift-dot="night" className="size-1 rounded-full bg-approved-night" /> : null}
+            </span>
+          ) : null}
+        </span>
+      </span>
     </td>
   );
 }
@@ -770,26 +775,30 @@ export function SchedulePage({
           }}
         />
           </periodHighlight.Provider>
-          <div aria-hidden="true" className="pointer-events-none">
+          <div aria-hidden="true" className="pointer-events-none w-fit shrink-0 rounded-2xl bg-muted/50 px-2 py-2.5">
             <overviewAssignments.Provider value={assignments}>
             <Calendar
               hideNavigation
-              className="w-fit bg-transparent p-0 shadow-none md:max-w-xs [--cell-size:1.75rem]"
+              className="w-fit bg-transparent p-0 shadow-none md:max-w-xs [--cell-size:2.5rem]"
               showOutsideDays
-              hideWeekdays
               weekStartsOn={1}
+              today={today}
               month={new Date(visibleMonth.year, visibleMonth.monthIndex, 1)}
               formatters={{
                 formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
+                formatWeekdayName: weekdayLabel,
               }}
               classNames={{
                 root: "w-fit",
                 months: "flex w-fit flex-col gap-2",
-                month: "flex w-fit flex-col gap-2",
-                month_grid: "w-fit",
-                week: "mt-1 grid grid-cols-7",
-                day: "relative size-(--cell-size) overflow-hidden p-0 text-center",
+                month: "flex w-fit flex-col gap-1",
+                month_grid: "w-fit border-separate border-spacing-0",
+                weekdays: "flex",
+                weekday: "flex w-(--cell-size) items-center justify-center pb-1 text-[0.65rem] font-medium text-muted-foreground",
+                week: "mt-0.5 flex w-full",
+                day: "w-(--cell-size) p-0 text-center align-middle",
                 today: "bg-transparent",
+                outside: "bg-transparent",
                 nav: "hidden",
                 month_caption: "hidden",
               }}
