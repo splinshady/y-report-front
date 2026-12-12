@@ -1,9 +1,13 @@
 const scheduleRequestsPath = "/api/schedule/requests";
 const shiftReportsPath = "/api/shift-reports";
 
+const teamDriversPath = "/api/team/drivers";
+
 export const apiPaths = {
   taxiPark: "/api/taxi-park",
-  taxiParkInvite: "/api/taxi-park/invite",
+  teamDrivers: teamDriversPath,
+  teamDriverExclude: (userId: string) => `${teamDriversPath}/${encodeURIComponent(userId)}/exclude`,
+  teamDriverReturn: (userId: string) => `${teamDriversPath}/${encodeURIComponent(userId)}/return`,
   cars: "/api/cars",
   car: (carId: string) => `/api/cars/${encodeURIComponent(carId)}`,
   carPhoto: (carId: string) => `/api/cars/${encodeURIComponent(carId)}/photo`,

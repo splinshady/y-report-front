@@ -27,12 +27,14 @@ import { carsMessages } from "../features/cars/messages";
 import { scheduleApi } from "../features/schedule/api";
 import { scheduleMessages } from "../features/schedule/messages";
 import { SchedulePage } from "../features/schedule/schedule-page";
+import { teamApi } from "../features/team/api";
+import { DriversPage } from "../features/team/drivers-page";
 import { shiftReportApi } from "../features/shift-report/api";
 import { ShiftReportList } from "../features/shift-report/shift-report-list";
 import { ShiftReportPage } from "../features/shift-report/shift-report-page";
 import { ShiftReportView } from "../features/shift-report/shift-report-view";
 import { authClient, signInWithYandex } from "../lib/auth-client";
-import { createTaxiPark, inviteWorker, loadTaxiParkMembership } from "../lib/taxi-park";
+import { createTaxiPark, loadTaxiParkMembership } from "../lib/taxi-park";
 import { accountMessages } from "../messages/account";
 import { homeMessages } from "../messages/home";
 import { reportsMessages } from "../messages/reports";
@@ -243,7 +245,6 @@ function SettingsPage() {
   const { membership } = settingsRoute.useRouteContext();
   const router = useRouter();
   const [parkName, setParkName] = useState("");
-  const [inviteId, setInviteId] = useState("");
 
   async function submitPark() {
     const trimmed = parkName.trim();
@@ -254,19 +255,6 @@ function SettingsPage() {
     try {
       await createTaxiPark(trimmed);
       await router.invalidate();
-    } catch {
-      return;
-    }
-  }
-
-  async function submitInvite() {
-    const trimmed = inviteId.trim();
-    if (trimmed.length === 0) {
-      return;
-    }
-
-    try {
-      await inviteWorker(trimmed);
     } catch {
       return;
     }
@@ -300,28 +288,18 @@ function SettingsPage() {
       {membership?.role === "owner" ? (
         <div className="mt-6 flex flex-col gap-4">
           <p className="font-sans text-body tracking-body text-foreground">{membership.name}</p>
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submitInvite();
-            }}
-          >
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="invite-user-id">{settingsMessages.userId}</FieldLabel>
-              <Input
-                id="invite-user-id"
-                value={inviteId}
-                onChange={(event) => setInviteId(event.target.value)}
-              />
-            </div>
-            <Button type="submit">{settingsMessages.invite}</Button>
-          </form>
+          <Button asChild>
+            <Link to={paths.drivers}>{settingsMessages.drivers}</Link>
+          </Button>
           <CarsScreen api={carsApi} canManage openInSettings />
         </div>
       ) : null}
     </>
   );
+}
+
+function DriversRoute() {
+  return <DriversPage api={teamApi} />;
 }
 
 const rootRoute = createRootRoute({
@@ -441,6 +419,17 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const driversRoute = createRoute({
+  getParentRoute: () => navLayoutRoute,
+  path: paths.drivers,
+  beforeLoad: ({ context }) => {
+    if (context.membership?.role !== "owner") {
+      throw redirect({ to: paths.settings });
+    }
+  },
+  component: DriversRoute,
+});
+
 const carSettingsRoute = createRoute({
   getParentRoute: () => navLayoutRoute,
   path: paths.carSettings,
@@ -497,6 +486,7 @@ export const routeTree = rootRoute.addChildren([
     shiftReportCreateRoute,
     shiftReportViewRoute,
     settingsRoute,
+    driversRoute,
     carSettingsRoute,
     accountRoute,
   ]),
