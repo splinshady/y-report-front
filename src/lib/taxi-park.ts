@@ -45,18 +45,3 @@ export async function createTaxiPark(name: string): Promise<TaxiParkMembership> 
 
   return membership;
 }
-
-export async function inviteWorker(userId: string): Promise<TaxiParkMembership> {
-  const response = await fetch(apiPaths.taxiParkInvite, {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ userId }),
-  });
-  const membership = await readMembership(response);
-  if (!membership) {
-    throw new Error("Worker was not invited");
-  }
-
-  return membership;
-}

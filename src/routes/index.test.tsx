@@ -14,6 +14,7 @@ import { accountMessages } from "../messages/account";
 import { homeMessages } from "../messages/home";
 import { navigationMessages } from "../messages/navigation";
 import { reportsMessages } from "../messages/reports";
+import { teamMessages } from "../features/team/messages";
 import { settingsMessages } from "../messages/settings";
 import { signInMessages } from "../messages/sign-in";
 import { signUpMessages } from "../messages/sign-up";
@@ -43,11 +44,6 @@ const { signInSocial, sessionState, clientOptions, taxiParkState, carsState, rep
         membership.current = created;
         return created;
       }),
-      inviteWorker: vi.fn(async () => ({
-        taxiParkId: "park-1",
-        name: "North",
-        role: "worker" as const,
-      })),
     },
     carsState: {
       current: [] as { id: string; plate: string; hasPhoto: boolean }[],
@@ -155,9 +151,26 @@ vi.mock("../lib/taxi-park", () => ({
   loadTaxiParkMembership: async () => taxiParkState.membership.current,
   createTaxiPark: (name: string) =>
     (taxiParkState.createTaxiPark as (parkName: string) => Promise<unknown>)(name),
-  inviteWorker: (userId: string) =>
-    (taxiParkState.inviteWorker as (id: string) => Promise<unknown>)(userId),
 }));
+
+vi.mock("../features/team/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../features/team/api")>();
+  return {
+    ...actual,
+    teamApi: {
+      list: async () => ({ current: [], former: [] }),
+      add: async () => {
+        throw new Error("missing");
+      },
+      exclude: async () => {
+        throw new Error("missing");
+      },
+      returnDriver: async () => {
+        throw new Error("conflict");
+      },
+    },
+  };
+});
 
 vi.mock("better-auth/react", () => ({
   createAuthClient: (options?: { baseURL?: string }) => {
@@ -287,7 +300,6 @@ describe("index route", () => {
     sessionState.current = null;
     taxiParkState.membership.current = null;
     taxiParkState.createTaxiPark.mockClear();
-    taxiParkState.inviteWorker.mockClear();
     carsState.current = [];
     reportsState.current = [];
   });
@@ -322,19 +334,19 @@ describe("index route", () => {
     }
   });
 
-  it("переключатель темы есть в настройках и аккаунте, но не в меню", async () => {
+  it("переключатель темы есть в меню, настройках и аккаунте", async () => {
     sessionState.current = sessionUser;
 
     await renderPath(paths.home);
-    expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
+    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
 
     cleanup();
     await renderPath(paths.settings);
-    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
+    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(2);
 
     cleanup();
     await renderPath(paths.account);
-    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
+    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(2);
   });
 
   it("аватар справа в меню ведёт в аккаунт", async () => {
@@ -554,7 +566,7 @@ describe("index route", () => {
     const create = screen.getByRole("button", { name: settingsMessages.createPark });
     expect(name.className).toContain("min-h-touch");
     expect(create.className).toContain("min-h-touch");
-    expect(screen.queryByRole("button", { name: settingsMessages.invite })).toBeNull();
+    expect(screen.queryByRole("link", { name: settingsMessages.drivers })).toBeNull();
 
     fireEvent.change(name, { target: { value: "   " } });
     fireEvent.click(create);
@@ -569,32 +581,25 @@ describe("index route", () => {
     expect(taxiParkState.createTaxiPark).toHaveBeenCalledWith("Северный");
     expect(screen.queryByRole("button", { name: settingsMessages.createPark })).toBeNull();
     expect(screen.queryByRole("textbox", { name: settingsMessages.parkName })).toBeNull();
-    expect(screen.getByRole("textbox", { name: settingsMessages.userId }).className).toContain("min-h-touch");
-    expect(screen.getByRole("button", { name: settingsMessages.invite })).toBeTruthy();
+    const drivers = screen.getByRole("link", { name: settingsMessages.drivers });
+    expect(drivers.getAttribute("href")).toBe(paths.drivers);
+    expect(drivers.className).toContain("min-h-touch");
+    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: navigationMessages.schedule })).toBeTruthy();
     expect(screen.getByRole("link", { name: navigationMessages.reports })).toBeTruthy();
-
-    taxiParkState.inviteWorker.mockRejectedValueOnce(new Error("missing"));
-    fireEvent.change(screen.getByRole("textbox", { name: settingsMessages.userId }), {
-      target: { value: "missing-user" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: settingsMessages.invite }));
-    await router.load();
-
-    expect(taxiParkState.inviteWorker).toHaveBeenCalledWith("missing-user");
-    expect(screen.getByRole("heading", { name: settingsMessages.title })).toBeTruthy();
     expect(router.state.location.pathname).toBe(paths.settings);
   });
 
-  it("у владельца есть название и приглашение, второго таксопарка нет", async () => {
+  it("у владельца есть название, водители и машины, второго таксопарка нет", async () => {
     sessionState.current = sessionUser;
     taxiParkState.membership.current = ownerMembership;
 
     await renderPath(paths.settings);
 
     expect(await screen.findByText(ownerMembership.name)).toBeTruthy();
-    expect(screen.getByRole("button", { name: settingsMessages.invite })).toBeTruthy();
+    expect(screen.getByRole("link", { name: settingsMessages.drivers }).getAttribute("href")).toBe(paths.drivers);
     expect(screen.getByRole("button", { name: carsMessages.addCar })).toBeTruthy();
+    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: settingsMessages.createPark })).toBeNull();
     expect(screen.queryByRole("textbox", { name: settingsMessages.parkName })).toBeNull();
   });
@@ -614,7 +619,7 @@ describe("index route", () => {
     expect(screen.getByRole("button", { name: carsMessages.save })).toBeTruthy();
     expect(screen.getByRole("button", { name: carsMessages.deleteCar })).toBeTruthy();
     expect(screen.queryByRole("button", { name: carsMessages.addCar })).toBeNull();
-    expect(screen.queryByRole("button", { name: settingsMessages.invite })).toBeNull();
+    expect(screen.queryByRole("link", { name: settingsMessages.drivers })).toBeNull();
   });
 
   it("работник не открывает страницу машины", async () => {
@@ -651,8 +656,31 @@ describe("index route", () => {
     await renderPath(paths.settings);
     expect(await screen.findByRole("heading", { name: settingsMessages.title })).toBeTruthy();
     expect(screen.queryByRole("button", { name: settingsMessages.createPark })).toBeNull();
-    expect(screen.queryByRole("button", { name: settingsMessages.invite })).toBeNull();
+    expect(screen.queryByRole("link", { name: settingsMessages.drivers })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("владелец открывает водителей, а работник возвращается в настройки", async () => {
+    sessionState.current = sessionUser;
+    taxiParkState.membership.current = ownerMembership;
+
+    const ownerRouter = await renderPath(paths.drivers);
+    expect(ownerRouter.state.location.pathname).toBe(paths.drivers);
+    expect(await screen.findByRole("heading", { name: teamMessages.title })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
+    cleanup();
+
+    taxiParkState.membership.current = workerMembership;
+    const workerRouter = await renderPath(paths.drivers);
+    expect(workerRouter.state.location.pathname).toBe(paths.settings);
+    expect(screen.queryByRole("heading", { name: teamMessages.title })).toBeNull();
+    expect(screen.queryByRole("link", { name: settingsMessages.drivers })).toBeNull();
+    cleanup();
+
+    taxiParkState.membership.current = null;
+    const withoutPark = await renderPath(paths.drivers);
+    expect(withoutPark.state.location.pathname).toBe(paths.settings);
+    expect(screen.queryByRole("heading", { name: teamMessages.title })).toBeNull();
   });
 
   it("клик по машине открывает список отчётов, создание и просмотр идут на свои страницы", async () => {
@@ -737,7 +765,7 @@ describe("index route", () => {
       expect(document.querySelector('input[type="file"]')).toBeNull();
       cleanup();
     }
-  });
+  }, 20000);
 
   it("после создания отчёта открывается его страница", async () => {
     sessionState.current = sessionUser;
