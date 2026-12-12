@@ -15,7 +15,7 @@ export const shiftReportEntryKeys = [
 
 export const shiftReportNumberKeys = [...shiftReportEntryKeys, "shiftTotal"] as const;
 
-const optionalEntryKeys = new Set<ShiftReportEntryKey>(["cashTips"]);
+const optionalEntryKeys = new Set<ShiftReportEntryKey>(["cashTips", "fuel"]);
 
 const shiftReportNumberDraft = /^-?\d*\.?\d*$/;
 

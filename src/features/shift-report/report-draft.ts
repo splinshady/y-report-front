@@ -18,17 +18,17 @@ export type ShiftReportDraft = {
 };
 
 const emptyNumbers: Record<ShiftReportEntryKey, string> = {
-  mileageStart: "",
-  mileageEnd: "",
-  cashless: "",
-  cash: "",
-  discount: "",
-  tip: "",
-  wash: "",
-  lineTime: "",
-  cashStart: "",
-  cashEnd: "",
-  fuel: "",
+  mileageStart: "0",
+  mileageEnd: "0",
+  cashless: "0",
+  cash: "0",
+  discount: "0",
+  tip: "0",
+  wash: "0",
+  lineTime: "0",
+  cashStart: "0",
+  cashEnd: "0",
+  fuel: "0",
   cashTips: "",
 };
 

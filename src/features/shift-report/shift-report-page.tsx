@@ -47,17 +47,17 @@ const cashFields = ["cashStart", "cashEnd"] as const satisfies readonly ShiftRep
 const cashEndInputs = ["cashStart", "cash", "wash"] as const satisfies readonly ShiftReportEntryKey[];
 
 const emptyNumbers: Record<ShiftReportEntryKey, string> = {
-  mileageStart: "",
-  mileageEnd: "",
-  cashless: "",
-  cash: "",
-  discount: "",
-  tip: "",
-  wash: "",
-  lineTime: "",
-  cashStart: "",
-  cashEnd: "",
-  fuel: "",
+  mileageStart: "0",
+  mileageEnd: "0",
+  cashless: "0",
+  cash: "0",
+  discount: "0",
+  tip: "0",
+  wash: "0",
+  lineTime: "0",
+  cashStart: "0",
+  cashEnd: "0",
+  fuel: "0",
   cashTips: "",
 };
 
@@ -299,12 +299,12 @@ export function ShiftReportPage({
         ? current.mileageStart
         : previous
           ? String(previous.mileageEnd)
-          : "";
+          : "0";
       const cashStart = touchedStart.cashStart
         ? current.cashStart
         : previous
           ? String(previous.cashEnd)
-          : "";
+          : "0";
       if (mileageStart === current.mileageStart && cashStart === current.cashStart) {
         return current;
       }
@@ -389,7 +389,7 @@ export function ShiftReportPage({
     const lineTime = parsedNumber(numbers.lineTime);
     const cashStart = parsedNumber(numbers.cashStart);
     const cashEnd = parsedNumber(shownCashEnd);
-    const fuel = parsedNumber(numbers.fuel);
+    const fuel = parsedNumber(numbers.fuel) ?? 0;
     const cashTips = parsedNumber(numbers.cashTips);
     const shiftTotal = parsedNumber(shownTotal);
     if (
@@ -403,7 +403,6 @@ export function ShiftReportPage({
       lineTime == null ||
       cashStart == null ||
       cashEnd == null ||
-      fuel == null ||
       shiftTotal == null ||
       photoFiles.length < shiftReportPhotoMin
     ) {
@@ -449,6 +448,24 @@ export function ShiftReportPage({
     } finally {
       setSaving(false);
     }
+  }
+
+  function resetForm() {
+    const previous = previousShiftReport(reports, date, shift);
+    setNumbers({
+      ...emptyNumbers,
+      mileageStart: previous ? String(previous.mileageEnd) : "0",
+      cashStart: previous ? String(previous.cashEnd) : "0",
+    });
+    setManualTotal(null);
+    setManualCashEnd(null);
+    setTouchedStart({ mileageStart: false, cashStart: false });
+    setPhotoFiles([]);
+    setAttempted(false);
+    setClientErrors({});
+    setServerErrors({});
+    setFormError(null);
+    clearShiftReportDraft(carId);
   }
 
   function numberError(key: ShiftReportEntryKey): ShiftReportFieldCode | null {
@@ -585,16 +602,21 @@ export function ShiftReportPage({
           />
           <FieldErrorLine id="shift-report-date-error" code={shownErrors.date ?? null} />
         </div>
-        <ShiftSwitch
-          value={shift}
-          invalid={shiftRejected}
-          dayLabel={shiftReportMessages.day}
-          nightLabel={shiftReportMessages.night}
-          onChange={(next) => {
-            setShift(next);
-            setFormError(null);
-          }}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ShiftSwitch
+            value={shift}
+            invalid={shiftRejected}
+            dayLabel={shiftReportMessages.day}
+            nightLabel={shiftReportMessages.night}
+            onChange={(next) => {
+              setShift(next);
+              setFormError(null);
+            }}
+          />
+          <Button type="button" variant="outline" onClick={resetForm}>
+            {shiftReportMessages.reset}
+          </Button>
+        </div>
       </div>
       <form
         className="flex flex-col gap-4"

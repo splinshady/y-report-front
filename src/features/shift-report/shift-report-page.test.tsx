@@ -344,7 +344,7 @@ describe("shift report page", () => {
     expect(memory.lastInput()?.shift).toBe("night");
     expect(memory.lastInput()?.shiftTotal).toBe(7);
     expect(memory.lastInput()?.cashTips).toBeNull();
-    expect(memory.lastInput()?.mileageStart).toBe(0);
+    expect(memory.lastInput()?.mileageStart).toBe(9);
     expect(memory.lastInput()?.mileageEnd).toBe(-1.5);
     expect(memory.lastInput()?.photos).toHaveLength(4);
     expect(document.querySelector("dl")).toBeNull();
@@ -392,8 +392,41 @@ describe("shift report page", () => {
 
     await waitFor(() => {
       expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("5");
-      expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("");
+      expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("0");
     });
+  });
+
+  it("сброс стирает введённое и снова предзаполняет пробег и нал", async () => {
+    const memory = createMemoryApi({
+      reports: [previousReport({ date: "2026-11-24", shift: "night", mileageEnd: 120.5, cashEnd: 40 })],
+    });
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+    await waitFor(() => {
+      expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("120.5");
+    });
+
+    const date = document.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.click(screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` }));
+    fireEvent.change(numberField(shiftReportMessages.mileageStart), { target: { value: "8" } });
+    fireEvent.change(numberField(shiftReportMessages.cashEnd), { target: { value: "7" } });
+    fireEvent.change(numberField(shiftReportMessages.wash), { target: { value: "15" } });
+    fireEvent.change(numberField(shiftReportMessages.cashTips), { target: { value: "50" } });
+    fireEvent.change(numberField(shiftReportMessages.shiftTotal), { target: { value: "20" } });
+    chooseFiles(2);
+
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.reset }));
+
+    expect(date.value).toBe("2026-11-25");
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+    expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("120.5");
+    expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("40");
+    expect((numberField(shiftReportMessages.cashEnd) as HTMLInputElement).value).toBe("40");
+    expect((numberField(shiftReportMessages.wash) as HTMLInputElement).value).toBe("0");
+    expect((numberField(shiftReportMessages.fuel) as HTMLInputElement).value).toBe("0");
+    expect((numberField(shiftReportMessages.cashTips) as HTMLInputElement).value).toBe("");
+    expect((numberField(shiftReportMessages.shiftTotal) as HTMLInputElement).value).toBe("0");
+    expect(document.querySelectorAll('[data-slot="attachment"]')).toHaveLength(0);
   });
 
   it("для ночной смены берёт дневной отчёт того же дня", async () => {
@@ -409,6 +442,40 @@ describe("shift report page", () => {
       expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("80");
       expect((numberField(shiftReportMessages.cashStart) as HTMLInputElement).value).toBe("15");
     });
+  });
+
+  it("мойка и поля без предзаполнения начинаются с нуля, пустая АЗС сохраняется как ноль", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    for (const label of [
+      shiftReportMessages.mileageEnd,
+      shiftReportMessages.cashless,
+      shiftReportMessages.cash,
+      shiftReportMessages.discount,
+      shiftReportMessages.tip,
+      shiftReportMessages.wash,
+      shiftReportMessages.lineTime,
+      shiftReportMessages.fuel,
+      shiftReportMessages.mileageStart,
+      shiftReportMessages.cashStart,
+    ]) {
+      expect((numberField(label) as HTMLInputElement).value).toBe("0");
+    }
+    expect((numberField(shiftReportMessages.cashTips) as HTMLInputElement).value).toBe("");
+
+    fireEvent.change(numberField(shiftReportMessages.fuel), { target: { value: "" } });
+    chooseFiles(4);
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+
+    await waitFor(() => {
+      expect(memory.calls.create).toBe(1);
+    });
+    expect(memory.lastInput()?.fuel).toBe(0);
+    expect(memory.lastInput()?.wash).toBe(0);
+    expect(memory.lastInput()?.cashTips).toBeNull();
+    expect(numberField(shiftReportMessages.fuel).getAttribute("aria-invalid")).not.toBe("true");
   });
 
   it("итог за смену складывает б/н, нал, скидку и чай", async () => {

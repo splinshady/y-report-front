@@ -76,6 +76,7 @@ export const shiftReportMessages = {
   currency: "BYN",
   moneyAmount: (value: number) => new Intl.NumberFormat("ru-RU").format(value),
   moneySlot: new Intl.NumberFormat("ru-RU").format(15000),
+  reset: "Сбросить",
   create: "Создать отчёт",
   createForCar: (plate: string) => `Создать отчёт для ${plate}`,
   addPhoto: "Загрузить фото",
