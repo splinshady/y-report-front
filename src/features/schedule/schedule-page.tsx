@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { CarFrontIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
@@ -6,6 +7,7 @@ import { PageTitle } from "../../components/ui/type";
 import { type CarsApi } from "../cars/api";
 import { ShiftSwitch } from "../../components/shift-switch";
 import { filledControlClassName, quietControlClassName } from "../../lib/interactive";
+import { paths } from "../../routes/paths";
 import { type ScheduleApi, type ScheduleRequest } from "./api";
 import { scheduleMessages } from "./messages";
 import {
@@ -19,6 +21,7 @@ import {
   type CalendarMonth,
   type ScheduleAssignments,
   type Shift,
+  type ShiftSlot,
   type ShiftStatus,
 } from "./selection";
 
@@ -234,41 +237,62 @@ function calendarModifiers(assignments: ScheduleAssignments, shifts: readonly Sh
 }
 
 const overviewAssignments = createContext<ScheduleAssignments>({});
+const overviewPerson = createContext("");
+
+function shownSlot(slot: ShiftSlot | undefined, person: string): ShiftSlot | undefined {
+  if (!slot || (person && slot.createdByName !== person)) {
+    return undefined;
+  }
+  return slot;
+}
+
+function filterAssignments(source: ScheduleAssignments, person: string): ScheduleAssignments {
+  if (!person) {
+    return source;
+  }
+
+  const next: Record<string, Assignment> = {};
+  for (const [key, assignment] of Object.entries(source)) {
+    const day = shownSlot(assignment.day, person);
+    const night = shownSlot(assignment.night, person);
+    if (day || night) {
+      next[key] = { ...(day ? { day } : {}), ...(night ? { night } : {}) };
+    }
+  }
+  return next;
+}
 
 function weekdayLabel(date: Date): string {
   return scheduleMessages.weekdays[(date.getDay() + 6) % 7] ?? scheduleMessages.weekdays[0];
 }
 
-function isBooked(status: ShiftStatus | undefined) {
-  return status === "requested" || status === "approved";
-}
-
 function OverviewDay({ day, modifiers, children, className, ...props }: DayProps) {
   const assignment = useContext(overviewAssignments)[day.isoDate];
-  const dayApproved = assignment?.day?.status === "approved";
-  const nightApproved = assignment?.night?.status === "approved";
-  const open = !isBooked(assignment?.day?.status) && !isBooked(assignment?.night?.status);
-  const isToday = Boolean(modifiers.today);
+  const person = useContext(overviewPerson);
+  const daySlot = shownSlot(assignment?.day, person);
+  const nightSlot = shownSlot(assignment?.night, person);
+  const dayApproved = daySlot?.status === "approved";
+  const nightApproved = nightSlot?.status === "approved";
+  const pending = daySlot?.status === "requested" || nightSlot?.status === "requested";
   const marked = dayApproved || nightApproved;
   const circle = [
     "relative flex size-8 items-center justify-center rounded-full text-[0.8rem] leading-none tabular-nums",
-    open
-      ? "bg-overview-open text-foreground"
-      : isToday
-        ? "bg-primary font-medium text-primary-foreground"
-        : modifiers.outside
-          ? "text-muted-foreground"
-          : "text-foreground",
-    !open && !isToday && dayApproved && !nightApproved ? "bg-approved-day/40" : "",
-    !open && !isToday && nightApproved && !dayApproved ? "bg-approved-night/40" : "",
-    !open && !isToday && dayApproved && nightApproved ? "bg-secondary ring-1 ring-border" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    pending
+      ? "bg-overview-pending text-foreground"
+      : dayApproved && nightApproved
+        ? "bg-secondary text-foreground ring-1 ring-border"
+        : dayApproved
+          ? "bg-approved-day/40 text-foreground"
+          : nightApproved
+            ? "bg-approved-night/40 text-foreground"
+            : modifiers.outside
+              ? "text-muted-foreground"
+              : "text-foreground",
+  ].join(" ");
 
   return (
     <td {...props} className={["p-0 text-center align-middle", className].filter(Boolean).join(" ")}>
-      <span className="flex size-(--cell-size) items-center justify-center">
+      <span className="flex h-10 w-full items-center justify-center">
         <span className={circle}>
           {children}
           {marked ? (
@@ -389,7 +413,6 @@ function requestDays(group: DraftGroup) {
 
 const monthMinWidth = 7 * 44;
 const overviewWidth = 7 * 40 + 16;
-const chevronWidth = 44 * 2;
 const bandGap = 16;
 
 export function scheduleMonthCount(width: number): number {
@@ -397,7 +420,7 @@ export function scheduleMonthCount(width: number): number {
     return 1;
   }
 
-  const monthsWidth = width - overviewWidth - bandGap - chevronWidth;
+  const monthsWidth = width - overviewWidth - bandGap;
   const count = Math.floor((monthsWidth + bandGap) / (monthMinWidth + bandGap));
   return Math.min(3, Math.max(1, count));
 }
@@ -429,13 +452,30 @@ export function SchedulePage({
   const [selectedPlate, setSelectedPlate] = useState<string | null>(null);
   const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [person, setPerson] = useState("");
+  const [requestTab, setRequestTab] = useState<"pending" | "approved">("pending");
   const loadId = useRef(0);
   const requestItems = useRef<Record<string, HTMLLIElement | null>>({});
   const drafts = assignmentsFromGroups(groups);
   const assignments = visibleAssignments(serverRequests, drafts);
+  const people = useMemo(() => {
+    const names = new Set<string>();
+    for (const request of serverRequests) {
+      if (request.status !== "rejected") {
+        names.add(request.createdBy.name);
+      }
+    }
+    return [...names].sort((left, right) => left.localeCompare(right, "ru"));
+  }, [serverRequests]);
+  const painted = filterAssignments(assignments, person);
   const periods = useMemo(
-    () => periodsForShift(groups, serverRequests, shift),
-    [groups, serverRequests, shift],
+    () =>
+      periodsForShift(
+        person ? [] : groups,
+        person ? serverRequests.filter((request) => request.createdBy.name === person) : serverRequests,
+        shift,
+      ),
+    [groups, person, serverRequests, shift],
   );
   const periodValue = useMemo((): PeriodHighlight => periods, [periods]);
   const hasDraft = Object.keys(drafts).length > 0;
@@ -443,6 +483,12 @@ export function SchedulePage({
     const next = new Date(visibleMonth.year, visibleMonth.monthIndex + offset, 1);
     setVisibleMonth({ year: next.getFullYear(), monthIndex: next.getMonth() });
   }
+
+  useEffect(() => {
+    if (person && !people.includes(person)) {
+      setPerson("");
+    }
+  }, [person, people]);
 
   useEffect(() => {
     const node = bandRef.current;
@@ -714,55 +760,79 @@ export function SchedulePage({
 
   return (
     <section className="flex w-full flex-col font-sans">
-      {selectedPlate ? (
-        <div className="flex max-w-full items-center gap-3">
-          <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-            {selectedPhotoUrl ? (
-              <img src={selectedPhotoUrl} alt="" className="size-full object-cover" />
-            ) : (
-              <span className="flex size-full items-center justify-center">
-                <CarFrontIcon className="size-5 text-muted-foreground/70" aria-hidden />
-              </span>
-            )}
-          </span>
-          <PageTitle>{scheduleMessages.titleForCar(selectedPlate)}</PageTitle>
-        </div>
-      ) : (
-        <PageTitle>{scheduleMessages.title}</PageTitle>
-      )}
+      <div className="flex max-w-full items-center gap-2">
+        <Link
+          to={paths.schedule}
+          activeOptions={{ exact: true }}
+          aria-label={scheduleMessages.back}
+          className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
+        >
+          <ChevronLeftIcon className="size-5" aria-hidden />
+        </Link>
+        {selectedPlate ? (
+          <>
+            <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+              {selectedPhotoUrl ? (
+                <img src={selectedPhotoUrl} alt="" className="size-full object-cover" />
+              ) : (
+                <span className="flex size-full items-center justify-center">
+                  <CarFrontIcon className="size-5 text-muted-foreground/70" aria-hidden />
+                </span>
+              )}
+            </span>
+            <PageTitle className="min-w-0 truncate">{scheduleMessages.titleForCar(selectedPlate)}</PageTitle>
+          </>
+        ) : (
+          <PageTitle className="min-w-0 truncate">{scheduleMessages.title}</PageTitle>
+        )}
+      </div>
       <div className="mt-6 flex w-full flex-col gap-5">
-        <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <ShiftSwitch
-              value={shift}
-              onChange={setShift}
-              dayLabel={scheduleMessages.day}
-              nightLabel={scheduleMessages.night}
-            />
-            <button type="button" aria-pressed={period} className={modeClassName(period)} onClick={togglePeriod}>
-              {scheduleMessages.period}
-            </button>
-          </div>
-          <button
-            type="button"
-            className={actionClassName()}
-            disabled={!hasDraft || saving}
-            onClick={() => void submitRequest()}
-          >
-            {scheduleMessages.createRequest}
-          </button>
-        </div>
         <div className="flex w-full flex-col gap-5">
-          <div ref={bandRef} className="flex w-full min-w-0 flex-col items-start gap-4 sm:flex-row sm:flex-nowrap">
-            <div className="flex w-full min-w-0 flex-1 items-start gap-1">
+          <div
+            ref={bandRef}
+            className="flex w-full min-w-0 flex-col gap-3 rounded-2xl border border-border bg-muted p-2 sm:p-3"
+          >
+            <div className="flex w-full min-w-0 flex-row flex-nowrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-2 py-2 shadow-sm sm:px-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <ShiftSwitch
+                  value={shift}
+                  onChange={setShift}
+                  dayLabel={scheduleMessages.day}
+                  nightLabel={scheduleMessages.night}
+                />
+                <button type="button" aria-pressed={period} className={modeClassName(period)} onClick={togglePeriod}>
+                  {scheduleMessages.period}
+                </button>
+                <label className="flex min-w-0 items-center gap-2">
+                  <span aria-hidden="true" className="shrink-0 text-sm font-medium text-foreground">
+                    {scheduleMessages.people}
+                  </span>
+                  <select
+                    aria-label={scheduleMessages.people}
+                    value={person}
+                    onChange={(event) => setPerson(event.target.value)}
+                    className={`min-h-touch w-full min-w-36 rounded-md border border-input bg-background px-3 font-sans text-body text-foreground sm:w-auto ${quietControlClassName}`}
+                  >
+                    <option value="">{scheduleMessages.allPeople}</option>
+                    {people.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <button
                 type="button"
-                className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
-                aria-label={scheduleMessages.previousMonth}
-                onClick={() => showAdjacentMonth(-1)}
+                className={`${actionClassName()} shrink-0`}
+                disabled={!hasDraft || saving}
+                onClick={() => void submitRequest()}
               >
-                <ChevronLeftIcon aria-hidden="true" className="size-5" />
+                {scheduleMessages.createRequest}
               </button>
+            </div>
+            <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:flex-row sm:flex-nowrap">
+            <div className="flex w-full min-w-0 flex-1 flex-col">
               <periodHighlight.Provider value={periodValue}>
                 <Calendar
                   numberOfMonths={monthCount}
@@ -785,13 +855,13 @@ export function SchedulePage({
                     formatCaption: (month) => scheduleMessages.monthLabel(month.getFullYear(), month.getMonth()),
                   }}
                   modifiers={{
-                    ...calendarModifiers(assignments, [shift]),
+                    ...calendarModifiers(painted, [shift]),
                     periodStart: rangeStartKey ? [dateFromKey(rangeStartKey)] : [],
                   }}
                   classNames={{
                     root: "w-full min-w-0 flex-1",
-                    months: "flex w-full min-w-0 flex-row gap-8",
-                    month: "flex min-w-0 flex-1 flex-col gap-2 sm:border-l sm:border-border sm:pl-6 first:border-l-0 first:pl-0",
+                    months: "flex w-full min-w-0 flex-row gap-3",
+                    month: "flex min-w-0 flex-1 flex-col gap-2 rounded-xl bg-background px-2 py-2 sm:px-3",
                     month_caption: "flex h-touch w-full items-center justify-center px-1",
                     caption_label: "font-medium text-foreground",
                     month_grid: "w-full",
@@ -802,26 +872,54 @@ export function SchedulePage({
                   components={{
                     DayButton: ScheduleDayButton,
                     Nav: () => <></>,
+                    MonthCaption: ({ calendarMonth, displayIndex, children: _children, ...captionProps }) => {
+                      const label = scheduleMessages.monthLabel(
+                        calendarMonth.date.getFullYear(),
+                        calendarMonth.date.getMonth(),
+                      );
+                      return (
+                        <div {...captionProps} className="flex h-touch w-full items-center">
+                          {displayIndex === 0 ? (
+                            <button
+                              type="button"
+                              className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
+                              aria-label={scheduleMessages.previousMonth}
+                              onClick={() => showAdjacentMonth(-1)}
+                            >
+                              <ChevronLeftIcon aria-hidden="true" className="size-5" />
+                            </button>
+                          ) : (
+                            <span className="min-w-touch shrink-0" aria-hidden="true" />
+                          )}
+                          <p className="min-w-0 flex-1 text-center font-medium text-foreground">{label}</p>
+                          {displayIndex === monthCount - 1 ? (
+                            <button
+                              type="button"
+                              className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
+                              aria-label={scheduleMessages.nextMonth}
+                              onClick={() => showAdjacentMonth(1)}
+                            >
+                              <ChevronRightIcon aria-hidden="true" className="size-5" />
+                            </button>
+                          ) : (
+                            <span className="min-w-touch shrink-0" aria-hidden="true" />
+                          )}
+                        </div>
+                      );
+                    },
                   }}
                 />
               </periodHighlight.Provider>
-              <button
-                type="button"
-                className={`inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-md text-foreground ${quietControlClassName}`}
-                aria-label={scheduleMessages.nextMonth}
-                onClick={() => showAdjacentMonth(1)}
-              >
-                <ChevronRightIcon aria-hidden="true" className="size-5" />
-              </button>
             </div>
             <div
               aria-hidden="true"
-              className="pointer-events-none w-fit shrink-0 rounded-2xl bg-muted/50 px-2 py-2.5 sm:mt-[calc(var(--spacing-touch)+0.5rem)]"
+              className="pointer-events-none w-full min-w-0 self-stretch rounded-xl bg-background px-2 py-2.5 sm:w-fit sm:shrink-0"
             >
               <overviewAssignments.Provider value={assignments}>
+                <overviewPerson.Provider value={person}>
                 <Calendar
                   hideNavigation
-                  className="w-fit shrink-0 bg-transparent p-0 shadow-none [--cell-size:2.5rem]"
+                  className="w-full min-w-0 bg-transparent p-0 shadow-none [--cell-size:2.5rem] sm:w-fit sm:shrink-0"
                   showOutsideDays
                   weekStartsOn={1}
                   today={today}
@@ -831,32 +929,70 @@ export function SchedulePage({
                     formatWeekdayName: weekdayLabel,
                   }}
                   classNames={{
-                    root: "w-fit",
-                    months: "flex w-fit flex-col gap-2",
-                    month: "flex w-fit flex-col gap-1",
-                    month_grid: "w-fit border-separate border-spacing-0",
-                    weekdays: "flex",
-                    weekday: "flex w-(--cell-size) items-center justify-center pb-1 text-[0.65rem] font-medium text-muted-foreground",
-                    week: "mt-0.5 flex w-full",
-                    day: "w-(--cell-size) p-0 text-center align-middle",
+                    root: "w-full min-w-0 sm:w-fit",
+                    months: "flex w-full min-w-0 flex-col gap-2",
+                    month: "flex w-full min-w-0 flex-col gap-1",
+                    month_grid: "flex w-full flex-col",
+                    weekdays: "grid w-full grid-cols-7",
+                    weekday: "flex w-full items-center justify-center pb-1 text-[0.65rem] font-medium text-muted-foreground",
+                    week: "mt-0.5 grid w-full grid-cols-7",
+                    day: "w-full min-w-0 p-0 text-center align-middle",
                     today: "bg-transparent",
                     outside: "bg-transparent",
                     nav: "hidden",
-                    month_caption: "hidden",
+                    month_caption: "flex w-full items-center justify-center px-1 pb-1",
                   }}
                   components={{
                     Day: OverviewDay,
                     Nav: () => <></>,
-                    MonthCaption: () => <></>,
+                    MonthCaption: ({ calendarMonth, children: _children, ...captionProps }) => (
+                      <div {...captionProps} className="flex w-full items-center justify-center px-1 pb-1">
+                        <p className="text-center font-medium text-foreground">
+                          {scheduleMessages.monthLabel(
+                            calendarMonth.date.getFullYear(),
+                            calendarMonth.date.getMonth(),
+                          )}
+                        </p>
+                      </div>
+                    ),
                   }}
                 />
+                </overviewPerson.Provider>
               </overviewAssignments.Provider>
             </div>
+            </div>
+          </div>
+          <div role="tablist" aria-label={scheduleMessages.requests} className="flex w-full gap-1 rounded-xl bg-muted p-1 sm:w-fit">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={requestTab === "pending"}
+              className={[
+                "inline-flex min-h-touch flex-1 items-center justify-center rounded-lg px-4 font-sans text-body sm:flex-none",
+                requestTab === "pending" ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground",
+              ].join(" ")}
+              onClick={() => setRequestTab("pending")}
+            >
+              {scheduleMessages.pendingTab}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={requestTab === "approved"}
+              className={[
+                "inline-flex min-h-touch flex-1 items-center justify-center rounded-lg px-4 font-sans text-body sm:flex-none",
+                requestTab === "approved" ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground",
+              ].join(" ")}
+              onClick={() => setRequestTab("approved")}
+            >
+              {scheduleMessages.approvedTab}
+            </button>
           </div>
         <ul aria-label={scheduleMessages.requests} className="grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {serverRequests.map((request) => {
             const summary = requestSummary(request.days);
-            if (!summary || summary.shift !== shift) {
+            const inTab = requestTab === "approved" ? request.status === "approved" : request.status !== "approved";
+            if (!summary || summary.shift !== shift || !inTab) {
               return null;
             }
             const selected = request.id === selectedRequestId;
