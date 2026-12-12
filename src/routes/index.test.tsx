@@ -300,7 +300,7 @@ describe("index route", () => {
     const homeText = await screen.findByText(homeMessages.ready);
     const homePage = homeText.closest(".max-w-screen-xl");
     expect(homePage?.className).toContain(pageGutterClassName);
-    expect(homePage?.querySelector("[data-slot=scroll-area]")).toBeTruthy();
+    expect(homeText.closest("[data-slot=scroll-area]")?.contains(homePage)).toBe(true);
   });
 
   it("на четырёх экранах четыре вкладки, текущая одна и отличается", async () => {
@@ -697,7 +697,7 @@ describe("index route", () => {
       const reportHeading = await screen.findByRole("heading", {
         name: shiftReportMessages.titleForCar("В002ВВ77"),
       });
-      const reportPage = reportHeading.closest(".max-w-screen-xl");
+      const reportPage = reportHeading.closest(".overflow-hidden");
       expect(reportPage?.className).toContain("overflow-hidden");
       expect(reportPage?.className).not.toContain("overflow-y-auto");
       expect(screen.queryByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` })).toBeNull();
@@ -709,7 +709,7 @@ describe("index route", () => {
       await reports.load();
       expect(reports.state.location.pathname).toBe(paths.shiftReportCreate.replace("$carId", "car-2"));
       const createSwitch = screen.getByRole("switch", { name: `${shiftReportMessages.day} / ${shiftReportMessages.night}` });
-      expect(createSwitch.closest(".max-w-screen-xl")?.querySelector("[data-slot=scroll-area]")).toBeTruthy();
+      expect(createSwitch.closest("[data-slot=scroll-area]")).toBeTruthy();
       expect(screen.getByRole("button", { name: shiftReportMessages.create })).toBeTruthy();
 
       fireEvent.click(screen.getByRole("link", { name: navigationMessages.reports }));

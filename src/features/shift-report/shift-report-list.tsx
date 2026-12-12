@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AccountAvatar } from "../../components/ui/avatar";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { MoneyAmount } from "../../components/ui/belarusian-ruble";
+import { pageGutterClassName } from "../../components/page-layout";
 import { PageTitle } from "../../components/ui/type";
 import { controlClassName, filledControlClassName } from "../../lib/interactive";
 import { paths } from "../../routes/paths";
@@ -160,7 +161,7 @@ export function ShiftReportList({
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-4 overflow-hidden">
-      <div className="flex shrink-0 min-w-0 items-center justify-between gap-3">
+      <div className={`mx-auto flex w-full min-w-0 max-w-screen-xl shrink-0 items-center justify-between gap-3 pt-4 ${pageGutterClassName}`}>
         <div className="flex min-w-0 items-center gap-3">
           {plate ? (
             <>
@@ -185,8 +186,8 @@ export function ShiftReportList({
           {shiftReportMessages.create}
         </Link>
       </div>
-      <ScrollArea viewportRef={setViewport} className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
-        <div className="flex flex-col gap-4">
+      <ScrollArea viewportRef={setViewport} className="h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden">
+        <div className={`mx-auto flex w-full min-w-0 max-w-screen-xl flex-col gap-4 pb-4 ${pageGutterClassName}`}>
         <ContributionMosaic reports={reports} today={today} />
         <DriverCharts reports={reports} today={today} />
         <ul aria-label={shiftReportMessages.reportList} className="flex shrink-0 flex-col gap-3">
