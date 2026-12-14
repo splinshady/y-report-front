@@ -3,7 +3,6 @@ import { authClient } from "../lib/auth-client";
 import { accountMessages } from "../messages/account";
 import { navigationMessages } from "../messages/navigation";
 import { paths } from "../routes/paths";
-import { ThemeSwitch } from "./theme-switch";
 import { AccountAvatar } from "./ui/avatar";
 import { pageGutterClassName } from "./page-layout";
 import { controlClassName } from "../lib/interactive";
@@ -69,7 +68,6 @@ export function AppNav({ hasTaxiPark }: { hasTaxiPark: boolean }) {
         {navigationMessages.account}
       </Link>
       </div>
-      <ThemeSwitch compact />
       <Link
         to={paths.account}
         aria-label={avatarLabel}

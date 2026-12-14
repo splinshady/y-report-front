@@ -28,6 +28,7 @@ import { scheduleApi } from "../features/schedule/api";
 import { scheduleMessages } from "../features/schedule/messages";
 import { SchedulePage } from "../features/schedule/schedule-page";
 import { teamApi } from "../features/team/api";
+import { JoinRequestPanel } from "../features/team/join-request";
 import { DriversPage } from "../features/team/drivers-page";
 import { shiftReportApi } from "../features/shift-report/api";
 import { ShiftReportList } from "../features/shift-report/shift-report-list";
@@ -148,6 +149,7 @@ function AccountPage() {
       <div className="mt-6">
         <ThemeSwitch />
       </div>
+      <JoinRequestPanel api={teamApi} />
       <div className="mt-6 flex items-center gap-4">
         <AccountAvatar name={name} image={image} />
         <div>
@@ -263,9 +265,6 @@ function SettingsPage() {
   return (
     <>
       <PageTitle>{settingsMessages.title}</PageTitle>
-      <div className="mt-6">
-        <ThemeSwitch />
-      </div>
       {membership == null ? (
         <form
           className="mt-6 flex flex-col gap-4"
@@ -299,7 +298,8 @@ function SettingsPage() {
 }
 
 function DriversRoute() {
-  return <DriversPage api={teamApi} />;
+  const { data } = authClient.useSession();
+  return <DriversPage api={teamApi} actorUserId={data?.user.id} />;
 }
 
 const rootRoute = createRootRoute({

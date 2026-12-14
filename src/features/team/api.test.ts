@@ -9,8 +9,11 @@ afterEach(() => {
 const driver = {
   userId: "user-1",
   name: "Мария",
+  firstName: "Мария",
+  lastName: "Соколова",
   phone: "+7 (999) 123-45-67",
   email: "maria@example.com",
+  image: null,
 };
 
 describe("teamApi", () => {
@@ -48,6 +51,7 @@ describe("teamApi", () => {
         JSON.stringify({
           current: [driver],
           former: [{ ...driver, userId: "user-2", phone: null, email: "old@example.com" }],
+          requested: [],
         }),
         { status: 200 },
       );

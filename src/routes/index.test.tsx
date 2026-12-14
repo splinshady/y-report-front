@@ -158,7 +158,7 @@ vi.mock("../features/team/api", async (importOriginal) => {
   return {
     ...actual,
     teamApi: {
-      list: async () => ({ current: [], former: [] }),
+      list: async () => ({ current: [], former: [], requested: [] }),
       add: async () => {
         throw new Error("missing");
       },
@@ -167,6 +167,10 @@ vi.mock("../features/team/api", async (importOriginal) => {
       },
       returnDriver: async () => {
         throw new Error("conflict");
+      },
+      readJoinRequest: async () => null,
+      confirmJoinRequest: async () => {
+        throw new Error("missing");
       },
     },
   };
@@ -334,19 +338,19 @@ describe("index route", () => {
     }
   });
 
-  it("переключатель темы есть в меню, настройках и аккаунте", async () => {
+  it("переключатель темы только в аккаунте", async () => {
     sessionState.current = sessionUser;
 
     await renderPath(paths.home);
-    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
+    expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
 
     cleanup();
     await renderPath(paths.settings);
-    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(2);
+    expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
 
     cleanup();
     await renderPath(paths.account);
-    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(2);
+    expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
   });
 
   it("аватар справа в меню ведёт в аккаунт", async () => {
@@ -584,7 +588,7 @@ describe("index route", () => {
     const drivers = screen.getByRole("link", { name: settingsMessages.drivers });
     expect(drivers.getAttribute("href")).toBe(paths.drivers);
     expect(drivers.className).toContain("min-h-touch");
-    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
     expect(screen.getByRole("link", { name: navigationMessages.schedule })).toBeTruthy();
     expect(screen.getByRole("link", { name: navigationMessages.reports })).toBeTruthy();
     expect(router.state.location.pathname).toBe(paths.settings);
@@ -599,7 +603,7 @@ describe("index route", () => {
     expect(await screen.findByText(ownerMembership.name)).toBeTruthy();
     expect(screen.getByRole("link", { name: settingsMessages.drivers }).getAttribute("href")).toBe(paths.drivers);
     expect(screen.getByRole("button", { name: carsMessages.addCar })).toBeTruthy();
-    expect(screen.getAllByRole("group", { name: themeMessages.title }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
     expect(screen.queryByRole("button", { name: settingsMessages.createPark })).toBeNull();
     expect(screen.queryByRole("textbox", { name: settingsMessages.parkName })).toBeNull();
   });

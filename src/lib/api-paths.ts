@@ -8,6 +8,8 @@ export const apiPaths = {
   teamDrivers: teamDriversPath,
   teamDriverExclude: (userId: string) => `${teamDriversPath}/${encodeURIComponent(userId)}/exclude`,
   teamDriverReturn: (userId: string) => `${teamDriversPath}/${encodeURIComponent(userId)}/return`,
+  teamJoinRequest: "/api/team/join-request",
+  teamJoinRequestConfirm: "/api/team/join-request/confirm",
   cars: "/api/cars",
   car: (carId: string) => `/api/cars/${encodeURIComponent(carId)}`,
   carPhoto: (carId: string) => `/api/cars/${encodeURIComponent(carId)}/photo`,

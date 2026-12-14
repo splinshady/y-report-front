@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AccountAvatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import { FieldLabel } from "../../components/ui/field-label";
 import { Input } from "../../components/ui/input";
@@ -8,7 +9,15 @@ import { paths } from "../../routes/paths";
 import { driverQueryError, type Driver, type DriverLists, type TeamApi } from "./api";
 import { teamMessages } from "./messages";
 
-const emptyLists: DriverLists = { current: [], former: [] };
+const emptyLists: DriverLists = { current: [], former: [], requested: [] };
+
+const driverTabs = [
+  { id: "current", label: teamMessages.current },
+  { id: "former", label: teamMessages.former },
+  { id: "requested", label: teamMessages.requested },
+] as const;
+
+type DriverTab = (typeof driverTabs)[number]["id"];
 
 function fieldMessage(error: unknown): string | null {
   if (!(error instanceof Error)) {
@@ -23,22 +32,35 @@ function fieldMessage(error: unknown): string | null {
   if (error.message === "conflict") {
     return teamMessages.conflict;
   }
+  if (error.message === "pending") {
+    return teamMessages.pending;
+  }
   return null;
 }
 
-function DriverLine({ driver, action }: { driver: Driver; action: ReactNode }) {
+function DriverCard({ driver, action }: { driver: Driver; action: ReactNode }) {
+  const displayName = [driver.firstName, driver.lastName].filter(Boolean).join(" ");
+
   return (
-    <li className="flex flex-col gap-2">
-      <p className="font-sans text-body tracking-body text-foreground">{driver.name}</p>
-      <p className="font-sans text-body tracking-body text-muted-foreground">{driver.phone ?? ""}</p>
-      <p className="font-sans text-body tracking-body text-muted-foreground">{driver.email}</p>
-      {action}
+    <li className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-4">
+        <span className="rounded-full ring-2 ring-border">
+          <AccountAvatar name={displayName} image={driver.image} size="account" labelled={false} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-sans text-base font-semibold tracking-tight text-foreground">{displayName}</p>
+          <p className="mt-1 truncate font-sans text-sm text-muted-foreground">{driver.phone ?? ""}</p>
+          <p className="truncate font-sans text-sm text-muted-foreground">{driver.email}</p>
+        </div>
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
     </li>
   );
 }
 
-export function DriversPage({ api }: { api: TeamApi }) {
+export function DriversPage({ api, actorUserId }: { api: TeamApi; actorUserId?: string }) {
   const [lists, setLists] = useState<DriverLists>(emptyLists);
+  const [tab, setTab] = useState<DriverTab>("current");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -73,6 +95,7 @@ export function DriversPage({ api }: { api: TeamApi }) {
       await api.add(query);
       setQuery("");
       setMessage(null);
+      setTab("requested");
       await reload();
     } catch (error) {
       const text = fieldMessage(error);
@@ -99,6 +122,7 @@ export function DriversPage({ api }: { api: TeamApi }) {
     try {
       await api.returnDriver(userId);
       setMessage(null);
+      setTab("requested");
       await reload();
     } catch (error) {
       const text = fieldMessage(error);
@@ -107,6 +131,8 @@ export function DriversPage({ api }: { api: TeamApi }) {
       }
     }
   }
+
+  const visible = lists[tab];
 
   return (
     <>
@@ -122,38 +148,54 @@ export function DriversPage({ api }: { api: TeamApi }) {
         <Button type="submit">{teamMessages.add}</Button>
         {message ? <p className="font-sans text-body tracking-body text-foreground">{message}</p> : null}
       </form>
-      <section className="mt-6">
-        <h2 className="font-sans text-body font-medium tracking-body text-foreground">{teamMessages.current}</h2>
-        <ul className="mt-3 flex flex-col gap-4">
-          {lists.current.map((driver) => (
-            <DriverLine
+      <div role="tablist" aria-label={teamMessages.title} className="mt-8 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+        {driverTabs.map((item) => {
+          const selected = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-label={item.label}
+              className={`inline-flex min-h-touch flex-col items-center justify-center rounded-lg px-2 py-2 text-center font-sans text-sm leading-tight ${
+                selected ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground"
+              }`}
+              onClick={() => setTab(item.id)}
+            >
+              <span>{item.label}</span>
+              <span className="mt-0.5 text-xs tabular-nums" aria-hidden>
+                {lists[item.id].length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {visible.length === 0 ? (
+        <p className="mt-4 rounded-2xl border border-dashed border-border px-4 py-10 text-center font-sans text-sm text-muted-foreground">
+          {teamMessages.empty}
+        </p>
+      ) : (
+        <ul className="mt-4 flex flex-col gap-3" role="tabpanel">
+          {visible.map((driver) => (
+            <DriverCard
               key={driver.userId}
               driver={driver}
               action={
-                <Button type="button" onClick={() => void exclude(driver.userId)}>
-                  {teamMessages.exclude}
-                </Button>
+                tab === "current" && driver.userId !== actorUserId ? (
+                  <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => void exclude(driver.userId)}>
+                    {teamMessages.exclude}
+                  </Button>
+                ) : tab === "former" ? (
+                  <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => void returnDriver(driver.userId)}>
+                    {teamMessages.returnDriver}
+                  </Button>
+                ) : null
               }
             />
           ))}
         </ul>
-      </section>
-      <section className="mt-6">
-        <h2 className="font-sans text-body font-medium tracking-body text-foreground">{teamMessages.former}</h2>
-        <ul className="mt-3 flex flex-col gap-4">
-          {lists.former.map((driver) => (
-            <DriverLine
-              key={driver.userId}
-              driver={driver}
-              action={
-                <Button type="button" onClick={() => void returnDriver(driver.userId)}>
-                  {teamMessages.returnDriver}
-                </Button>
-              }
-            />
-          ))}
-        </ul>
-      </section>
+      )}
     </>
   );
 }
