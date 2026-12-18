@@ -1,0 +1,16 @@
+export const teamMessages = {
+  title: "Водители",
+  backToSettings: "К настройкам",
+  query: "Телефон или почта",
+  add: "Добавить",
+  current: "Сейчас в парке",
+  former: "Работали раньше",
+  requested: "Запросы",
+  exclude: "Исключить",
+  returnDriver: "Вернуть",
+  invalid: "Укажите телефон или почту",
+  missing: "Не найден",
+  conflict: "Уже в таксопарке",
+  pending: "Запрос уже отправлен",
+  empty: "Никого нет",
+} as const;
