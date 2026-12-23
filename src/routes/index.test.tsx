@@ -200,7 +200,7 @@ vi.mock("better-auth/react", () => ({
 
 const yandexSignIn = {
   provider: "yandex",
-  callbackURL: `http://127.0.0.1:5173${paths.account}`,
+  callbackURL: `${window.location.origin}${paths.account}`,
 };
 
 const sessionUser = {
