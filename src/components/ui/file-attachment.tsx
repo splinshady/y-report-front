@@ -22,6 +22,29 @@ import {
 
 export type FileAttachmentUploadState = "idle" | "uploading" | "processing" | "error" | "done";
 
+function readUploadState({
+  invalid,
+  saving,
+  hasFile,
+  hasPreview,
+}: {
+  invalid: boolean;
+  saving: boolean;
+  hasFile: boolean;
+  hasPreview: boolean;
+}): FileAttachmentUploadState {
+  if (invalid) {
+    return "error";
+  }
+  if (saving && hasFile) {
+    return "uploading";
+  }
+  if (!hasFile && hasPreview) {
+    return "done";
+  }
+  return "idle";
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) {
     return `${bytes} Б`;
@@ -118,17 +141,7 @@ export function FileAttachment({
   const title = file?.name ?? emptyTitle;
   const sizeLabel = file ? formatBytes(file.size) : null;
 
-  let state: FileAttachmentUploadState = "idle";
-  if (invalid) {
-    state = "error";
-  } else if (saving && hasFile) {
-    state = "uploading";
-  } else if (!hasFile && hasPreview) {
-    state = "done";
-  } else if (hasFile) {
-    state = "idle";
-  }
-
+  const state = readUploadState({ invalid, saving, hasFile, hasPreview });
   const canPick = state !== "uploading" && state !== "processing";
   const showClear = hasFile || Boolean(previewUrl);
   const showRetry = state === "error";
