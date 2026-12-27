@@ -231,7 +231,7 @@ describe("shift report page", () => {
     expect((document.querySelector('input[type="date"]') as HTMLInputElement).type).toBe("date");
   });
 
-  it("пустое поле и неполное фото не создают отчёт", async () => {
+  it("пустое поле не создаёт отчёт", async () => {
     const memory = createMemoryApi();
     renderPage(memory.api);
     await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
@@ -248,14 +248,39 @@ describe("shift report page", () => {
     fireEvent.change(mileageStart, { target: { value: "0" } });
     expect(mileageStart.getAttribute("aria-invalid")).toBe("false");
     expect(mileageStart.className).not.toContain("border-destructive");
+  });
 
-    const removeButtons = screen.getAllByRole("button", { name: /^Удалить / });
-    fireEvent.click(removeButtons[removeButtons.length - 1] as HTMLButtonElement);
+  it("создаёт отчёт без фото", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fillNumbers(zeroValues());
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+    await waitFor(() => {
+      expect(memory.calls.create).toBe(1);
+    });
+    expect(memory.lastInput()?.photos).toEqual([]);
+    expect(fileInputs()[0]?.getAttribute("aria-invalid")).not.toBe("true");
+    expect(fileInputs()[0]?.className).not.toContain("border-destructive");
+    expect(screen.queryByText(shiftReportMessages.photoMissing)).toBeNull();
+    expect(screen.getByRole("button", { name: shiftReportMessages.addPhoto })).toBeTruthy();
+  });
+
+  it("не-изображение не создаёт отчёт", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fillNumbers(zeroValues());
+    const input = fileInputs()[0];
+    const file = new File(["note"], "note.txt", { type: "text/plain" });
+    fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+
     expect(memory.calls.create).toBe(0);
+    expect(screen.getByText(shiftReportMessages.fieldError.image)).toBeTruthy();
     expect(fileInputs()[0]?.getAttribute("aria-invalid")).toBe("true");
-    expect(fileInputs()[0]?.className).toContain("border-destructive");
-    expect(screen.getAllByText(shiftReportMessages.photoMissing).length).toBeGreaterThan(0);
   });
 
   it("текст в числовое поле не попадает", async () => {

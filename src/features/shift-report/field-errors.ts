@@ -30,8 +30,6 @@ export function acceptShiftReportNumber(value: string): string | null {
 
 export const shiftReportPhotoSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
-export const shiftReportPhotoMin = 4;
-
 export const shiftReportPhotoMax = shiftReportPhotoSlots.length;
 
 export const shiftReportPhotoKeys = [
@@ -107,21 +105,7 @@ export function shiftReportFieldErrors(input: {
   }
 
   const photos = input.photos.slice(0, shiftReportPhotoMax);
-  for (let index = 0; index < shiftReportPhotoMin; index += 1) {
-    const key = shiftReportPhotoKeys[index];
-    if (!key) {
-      continue;
-    }
-    const file = photos[index];
-    if (!file) {
-      fields[key] = "required";
-      continue;
-    }
-    if (file.type.length > 0 && !file.type.startsWith("image/")) {
-      fields[key] = "image";
-    }
-  }
-  for (let index = shiftReportPhotoMin; index < photos.length; index += 1) {
+  for (let index = 0; index < photos.length; index += 1) {
     const key = shiftReportPhotoKeys[index];
     const file = photos[index];
     if (!key || !file) {
