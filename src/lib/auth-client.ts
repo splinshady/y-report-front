@@ -1,14 +1,13 @@
 import { createAuthClient } from "better-auth/react";
+import { paths } from "../routes/paths";
 
 export const authClient = createAuthClient({
   baseURL: window.location.origin,
 });
 
-const accountCallbackURL = "http://127.0.0.1:5173/account";
-
 export function signInWithYandex() {
   return authClient.signIn.social({
     provider: "yandex",
-    callbackURL: accountCallbackURL,
+    callbackURL: `${window.location.origin}${paths.account}`,
   });
 }
