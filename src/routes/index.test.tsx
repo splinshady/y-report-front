@@ -779,14 +779,14 @@ describe("index route", () => {
     const reports = await renderPath(paths.shiftReportCreate.replace("$carId", "car-2"));
     expect(await screen.findByRole("heading", { name: shiftReportMessages.createForCar("В002ВВ77") })).toBeTruthy();
 
-    for (const field of screen.getAllByRole("spinbutton")) {
+    for (const field of screen.getAllByRole("textbox")) {
       if (field.hasAttribute("readonly")) {
         continue;
       }
       fireEvent.change(field, { target: { value: "0" } });
     }
-    fireEvent.change(screen.getByRole("spinbutton", { name: shiftReportMessages.cashless }), {
-      target: { value: "7" },
+    fireEvent.change(screen.getByRole("textbox", { name: shiftReportMessages.cashless }), {
+      target: { value: "23.45" },
     });
     for (let index = 0; index < 4; index += 1) {
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -802,7 +802,7 @@ describe("index route", () => {
       paths.shiftReportView.replace("$carId", "car-2").replace("$reportId", "report-created"),
     );
     const totalLabel = await screen.findByText(shiftReportMessages.shiftTotal);
-    expect(totalLabel.closest("div")?.parentElement?.textContent).toContain("7");
+    expect(totalLabel.closest("div")?.parentElement?.textContent).toContain("23,45");
     fireEvent.click(screen.getByRole("link", { name: shiftReportMessages.back }));
     await reports.load();
     expect(reports.state.location.pathname).toBe(paths.carReports.replace("$carId", "car-2"));

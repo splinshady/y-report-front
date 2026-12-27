@@ -29,6 +29,7 @@ import {
   type ShiftReportFieldCode,
   type ShiftReportFieldErrors,
   type ShiftReportFormError,
+  type ShiftReportNumberKey,
 } from "./field-errors";
 import { shiftReportMessages } from "./messages";
 import { previousShiftReport } from "./previous-report";
@@ -59,6 +60,22 @@ const emptyNumbers: Record<ShiftReportEntryKey, string> = {
   cashEnd: "0",
   fuel: "0",
   cashTips: "",
+};
+
+const emptyEntered: Record<ShiftReportNumberKey, boolean> = {
+  mileageStart: false,
+  mileageEnd: false,
+  cashless: false,
+  cash: false,
+  discount: false,
+  tip: false,
+  wash: false,
+  lineTime: false,
+  cashStart: false,
+  cashEnd: false,
+  fuel: false,
+  cashTips: false,
+  shiftTotal: false,
 };
 
 function NumberInput(props: ComponentProps<typeof Input>) {
@@ -243,6 +260,7 @@ export function ShiftReportPage({
   const [manualCashEnd, setManualCashEnd] = useState<string | null>(() => storedDraft?.manualCashEnd ?? null);
   const [reports, setReports] = useState<ShiftReport[]>([]);
   const [touchedStart, setTouchedStart] = useState(() => storedDraft?.touchedStart ?? untouchedStart);
+  const [entered, setEntered] = useState(() => storedDraft?.entered ?? emptyEntered);
   const [photoFiles, setPhotoFiles] = useState<File[]>(() =>
     (storedDraft?.photos ?? []).slice(0, shiftReportPhotoMax).map((photo) => fileFromPhotoDraft(photo)),
   );
@@ -319,7 +337,7 @@ export function ShiftReportPage({
 
   useEffect(() => {
     let active = true;
-    const fields = { date, shift, numbers, touchedStart, shiftTotal: manualTotal, manualCashEnd };
+    const fields = { date, shift, numbers, touchedStart, entered, shiftTotal: manualTotal, manualCashEnd };
     const saved = readShiftReportDraft(carId);
     writeShiftReportDraft(carId, { ...fields, photos: saved?.photos ?? [] });
     void Promise.all(photoFiles.map((file) => photoDraft(file))).then((photos) => {
@@ -331,7 +349,7 @@ export function ShiftReportPage({
     return () => {
       active = false;
     };
-  }, [carId, date, shift, numbers, touchedStart, photoFiles, manualTotal, manualCashEnd]);
+  }, [carId, date, shift, numbers, touchedStart, entered, photoFiles, manualTotal, manualCashEnd]);
 
   function errorsFor(
     nextDate: string,
@@ -460,6 +478,7 @@ export function ShiftReportPage({
     setManualTotal(null);
     setManualCashEnd(null);
     setTouchedStart({ mileageStart: false, cashStart: false });
+    setEntered(emptyEntered);
     setPhotoFiles([]);
     setAttempted(false);
     setClientErrors({});
@@ -502,6 +521,62 @@ export function ShiftReportPage({
     setPhotos(photoFiles.filter((_, photoIndex) => photoIndex !== index));
   }
 
+  function markEntered(key: ShiftReportNumberKey, value: boolean) {
+    setEntered((current) => (current[key] === value ? current : { ...current, [key]: value }));
+  }
+
+  function clearPrefilledNumber(key: ShiftReportNumberKey) {
+    if (entered[key]) {
+      return;
+    }
+
+    if (key === "shiftTotal") {
+      if (shownTotal.length === 0) {
+        return;
+      }
+      setManualTotal("");
+      setServerErrors((current) => withoutField(current, "shiftTotal"));
+      setFormError(null);
+      publishClientErrors(date, numbers, photoFiles, "", shownCashEnd);
+      return;
+    }
+
+    const currentValue = key === "cashEnd" ? shownCashEnd : numbers[key];
+    if (currentValue.length === 0) {
+      return;
+    }
+
+    const nextNumbers = { ...numbers, [key]: "" };
+    const nextManual = yandexFields.some((field) => field === key) ? null : manualTotal;
+    const nextManualCashEnd = key === "cashEnd" ? "" : cashEndInputs.some((field) => field === key) ? null : manualCashEnd;
+    setNumbers(nextNumbers);
+    if (nextManual !== manualTotal) {
+      setManualTotal(null);
+      markEntered("shiftTotal", false);
+    }
+    if (nextManualCashEnd !== manualCashEnd) {
+      setManualCashEnd(nextManualCashEnd);
+      if (key !== "cashEnd") {
+        markEntered("cashEnd", false);
+      }
+    }
+    if (key === "mileageStart" || key === "cashStart") {
+      setTouchedStart((current) => ({ ...current, [key]: true }));
+    }
+    setServerErrors((current) => {
+      const cleared = withoutField(current, key);
+      return nextManualCashEnd !== manualCashEnd ? withoutField(cleared, "cashEnd") : cleared;
+    });
+    setFormError(null);
+    publishClientErrors(
+      date,
+      nextNumbers,
+      photoFiles,
+      totalText(nextManual, nextNumbers),
+      cashEndText(nextManualCashEnd, nextNumbers),
+    );
+  }
+
   function numberControl(key: ShiftReportEntryKey) {
     const error = numberError(key);
     const noteId = `${fieldId(key)}-note`;
@@ -512,9 +587,8 @@ export function ShiftReportPage({
         <FieldLabel htmlFor={fieldId(key)}>{shiftReportMessages[key]}</FieldLabel>
         <NumberInput
           id={fieldId(key)}
-          type="number"
+          type="text"
           inputMode="decimal"
-          step="any"
           value={key === "cashEnd" ? shownCashEnd : numbers[key]}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy.length > 0 ? describedBy : undefined}
@@ -522,6 +596,9 @@ export function ShiftReportPage({
             if (event.key === "e" || event.key === "E" || event.key === "+") {
               event.preventDefault();
             }
+          }}
+          onFocus={() => {
+            clearPrefilledNumber(key);
           }}
           onChange={(event) => {
             const accepted = acceptShiftReportNumber(event.target.value);
@@ -532,11 +609,16 @@ export function ShiftReportPage({
             const nextManual = yandexFields.some((field) => field === key) ? null : manualTotal;
             const nextManualCashEnd = key === "cashEnd" ? accepted : cashEndInputs.some((field) => field === key) ? null : manualCashEnd;
             setNumbers(nextNumbers);
+            markEntered(key, true);
             if (nextManual !== manualTotal) {
               setManualTotal(null);
+              markEntered("shiftTotal", false);
             }
             if (nextManualCashEnd !== manualCashEnd) {
               setManualCashEnd(nextManualCashEnd);
+              if (key !== "cashEnd") {
+                markEntered("cashEnd", false);
+              }
             }
             if (key === "mileageStart" || key === "cashStart") {
               setTouchedStart((current) => ({ ...current, [key]: true }));
@@ -650,9 +732,8 @@ export function ShiftReportPage({
           <FieldLabel htmlFor={fieldId("shiftTotal")}>{shiftReportMessages.shiftTotal}</FieldLabel>
           <NumberInput
             id={fieldId("shiftTotal")}
-            type="number"
+            type="text"
             inputMode="decimal"
-            step="any"
             value={shownTotal}
             aria-invalid={Boolean(shownErrors.shiftTotal)}
             aria-describedby={shownErrors.shiftTotal ? `${fieldId("shiftTotal")}-error` : undefined}
@@ -661,12 +742,16 @@ export function ShiftReportPage({
                 event.preventDefault();
               }
             }}
+            onFocus={() => {
+              clearPrefilledNumber("shiftTotal");
+            }}
             onChange={(event) => {
               const accepted = acceptShiftReportNumber(event.target.value);
               if (accepted == null) {
                 return;
               }
               setManualTotal(accepted);
+              markEntered("shiftTotal", true);
               setServerErrors((current) => withoutField(current, "shiftTotal"));
               setFormError(null);
               publishClientErrors(date, numbers, photoFiles, accepted, shownCashEnd);

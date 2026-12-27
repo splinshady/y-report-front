@@ -17,7 +17,7 @@ export const shiftReportNumberKeys = [...shiftReportEntryKeys, "shiftTotal"] as 
 
 const optionalEntryKeys = new Set<ShiftReportEntryKey>(["cashTips", "fuel"]);
 
-const shiftReportNumberDraft = /^-?\d*\.?\d*$/;
+const shiftReportNumberDraft = /^-?\d*\.?\d{0,2}$/;
 
 export function acceptShiftReportNumber(value: string): string | null {
   const normalized = value.replaceAll(",", ".");

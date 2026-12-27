@@ -30,6 +30,21 @@ describe("shift report draft", () => {
       shiftTotal: null,
       manualCashEnd: null,
       touchedStart: { mileageStart: true, cashStart: false },
+      entered: {
+        mileageStart: true,
+        mileageEnd: false,
+        cashless: false,
+        cash: true,
+        discount: false,
+        tip: false,
+        wash: false,
+        lineTime: false,
+        cashStart: false,
+        cashEnd: false,
+        fuel: false,
+        cashTips: false,
+        shiftTotal: false,
+      },
       photos: [photo],
     });
 
@@ -38,6 +53,8 @@ describe("shift report draft", () => {
     expect(stored?.shift).toBe("night");
     expect(stored?.numbers.cash).toBe("15");
     expect(stored?.touchedStart.mileageStart).toBe(true);
+    expect(stored?.entered.cash).toBe(true);
+    expect(stored?.entered.mileageEnd).toBe(false);
     expect(fileFromPhotoDraft(stored?.photos[0] ?? photo).name).toBe("осмотр.png");
     expect(readShiftReportDraft("car-2")).toBeNull();
 

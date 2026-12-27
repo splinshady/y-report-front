@@ -1,5 +1,11 @@
 import { type ShiftReportShift } from "./api";
-import { shiftReportEntryKeys, shiftReportPhotoMax, type ShiftReportEntryKey } from "./field-errors";
+import {
+  shiftReportEntryKeys,
+  shiftReportNumberKeys,
+  shiftReportPhotoMax,
+  type ShiftReportEntryKey,
+  type ShiftReportNumberKey,
+} from "./field-errors";
 
 export type ShiftReportDraftPhoto = {
   name: string;
@@ -14,6 +20,7 @@ export type ShiftReportDraft = {
   shiftTotal: string | null;
   manualCashEnd: string | null;
   touchedStart: { mileageStart: boolean; cashStart: boolean };
+  entered: Record<ShiftReportNumberKey, boolean>;
   photos: ShiftReportDraftPhoto[];
 };
 
@@ -30,6 +37,22 @@ const emptyNumbers: Record<ShiftReportEntryKey, string> = {
   cashEnd: "0",
   fuel: "0",
   cashTips: "",
+};
+
+const emptyEntered: Record<ShiftReportNumberKey, boolean> = {
+  mileageStart: false,
+  mileageEnd: false,
+  cashless: false,
+  cash: false,
+  discount: false,
+  tip: false,
+  wash: false,
+  lineTime: false,
+  cashStart: false,
+  cashEnd: false,
+  fuel: false,
+  cashTips: false,
+  shiftTotal: false,
 };
 
 function storageKey(carId: string) {
@@ -59,6 +82,11 @@ function draftFromUnknown(value: unknown): ShiftReportDraft | null {
     numbers[key] = typeof field === "string" ? field : "";
   }
   const photos = Array.isArray(record.photos) ? record.photos.filter(isPhoto).slice(0, shiftReportPhotoMax) : [];
+  const enteredSource = (record.entered ?? {}) as Partial<Record<ShiftReportNumberKey, unknown>>;
+  const entered = { ...emptyEntered };
+  for (const key of shiftReportNumberKeys) {
+    entered[key] = enteredSource[key] === true;
+  }
   return {
     date: record.date,
     shift: record.shift,
@@ -69,6 +97,7 @@ function draftFromUnknown(value: unknown): ShiftReportDraft | null {
       mileageStart: record.touchedStart?.mileageStart === true,
       cashStart: record.touchedStart?.cashStart === true,
     },
+    entered,
     photos,
   };
 }
