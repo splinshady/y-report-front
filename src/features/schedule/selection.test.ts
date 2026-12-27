@@ -12,8 +12,10 @@ import {
 const today = new Date(2026, 10, 25);
 
 describe("selection", () => {
-  it("открывает 25–30 ноября и декабрь, но не 24 ноября и не январь", () => {
-    expect(isSelectable(new Date(2026, 10, 24), today)).toBe(false);
+  it("открывает прошедшие даты, 25–30 ноября и декабрь, но не январь", () => {
+    expect(isSelectable(new Date(2026, 9, 31), today)).toBe(true);
+    expect(isSelectable(new Date(2025, 0, 1), today)).toBe(true);
+    expect(isSelectable(new Date(2026, 10, 24), today)).toBe(true);
 
     for (let day = 25; day <= 30; day += 1) {
       expect(isSelectable(new Date(2026, 10, day), today)).toBe(true);
@@ -30,7 +32,7 @@ describe("selection", () => {
     const todayLate = new Date(2026, 10, 25, 23, 30);
 
     expect(isSelectable(new Date(2026, 10, 25, 0, 15), todayLate)).toBe(true);
-    expect(isSelectable(new Date(2026, 10, 24, 23, 59), todayLate)).toBe(false);
+    expect(isSelectable(new Date(2026, 10, 24, 23, 59), todayLate)).toBe(true);
     expect(isSelectable(new Date(2026, 11, 31, 23, 59), todayLate)).toBe(true);
     expect(isSelectable(new Date(2027, 0, 1, 0, 1), todayLate)).toBe(false);
   });
@@ -49,18 +51,19 @@ describe("selection", () => {
   });
 
   it("fillRange пропускает дни вне окна и не меняет вход", () => {
-    const outside = dateKey(new Date(2026, 10, 24));
+    const outside = dateKey(new Date(2027, 0, 1));
     const outsideEntry = { night: { status: "draft" as const } };
     const current = { [outside]: outsideEntry };
-    const next = fillRange(new Date(2026, 10, 20), new Date(2027, 0, 2), "day", today, current);
+    const next = fillRange(new Date(2026, 9, 31), new Date(2027, 0, 2), "day", today, current);
 
     expect(next).not.toBe(current);
     expect(current).toEqual({ [outside]: outsideEntry });
     expect(next[outside]).toEqual(outsideEntry);
-    expect(next[dateKey(new Date(2026, 10, 20))]).toBeUndefined();
+    expect(next[dateKey(new Date(2026, 9, 31))]).toEqual({ day: { status: "draft" } });
+    expect(next[dateKey(new Date(2026, 10, 24))]).toEqual({ day: { status: "draft" } });
     expect(next[dateKey(new Date(2026, 10, 25))]).toEqual({ day: { status: "draft" } });
     expect(next[dateKey(new Date(2026, 11, 31))]).toEqual({ day: { status: "draft" } });
-    expect(next[dateKey(new Date(2027, 0, 1))]).toBeUndefined();
+    expect(next[dateKey(new Date(2027, 0, 1))]).toEqual(outsideEntry);
     expect(next[dateKey(new Date(2027, 0, 2))]).toBeUndefined();
   });
 
