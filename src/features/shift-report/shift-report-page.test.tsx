@@ -181,7 +181,7 @@ function chooseFiles(count: number) {
 }
 
 function numberField(name: string) {
-  return screen.getByRole("spinbutton", { name });
+  return screen.getByRole("textbox", { name });
 }
 
 function fillNumbers(values: Partial<Record<FieldKey, string>>) {
@@ -221,7 +221,8 @@ describe("shift report page", () => {
     expect(document.querySelectorAll('[data-slot="attachment"]')).toHaveLength(0);
     const mileageStart = numberField(shiftReportMessages.mileageStart);
     expect(mileageStart.className).toContain("min-h-touch");
-    expect(mileageStart.getAttribute("type")).toBe("number");
+    expect(mileageStart.getAttribute("type")).toBe("text");
+    expect(mileageStart.getAttribute("inputmode")).toBe("decimal");
     expect(numberField(shiftReportMessages.shiftTotal).hasAttribute("readonly")).toBe(false);
     expect(screen.getByText(shiftReportMessages.cashTipsNote)).toBeTruthy();
     expect(numberField(shiftReportMessages.mileageStart).parentElement?.querySelector("[data-field-error]")?.className).toContain(
@@ -271,16 +272,140 @@ describe("shift report page", () => {
     expect((cash as HTMLInputElement).value).toBe("20.5");
   });
 
+  it("принимает сотые с точкой и запятой и не берёт третий знак", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fillNumbers(zeroValues());
+    const cash = numberField(shiftReportMessages.cash) as HTMLInputElement;
+    fireEvent.change(cash, { target: { value: "23.45" } });
+    expect(cash.value).toBe("23.45");
+
+    fireEvent.change(cash, { target: { value: "23,45" } });
+    expect(cash.value).toBe("23.45");
+
+    fireEvent.change(cash, { target: { value: "23.456" } });
+    expect(cash.value).toBe("23.45");
+
+    fireEvent.change(cash, { target: { value: "23,456" } });
+    expect(cash.value).toBe("23.45");
+
+    fireEvent.change(cash, { target: { value: "0" } });
+    expect(cash.value).toBe("0");
+    fireEvent.change(cash, { target: { value: "23" } });
+    expect(cash.value).toBe("23");
+
+    chooseFiles(4);
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+    await waitFor(() => {
+      expect(memory.calls.create).toBe(1);
+    });
+    expect(memory.lastInput()?.cash).toBe(23);
+  });
+
+  it("создаёт отчёт с сотыми", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fillNumbers({ ...zeroValues(), cashless: "23.45" });
+    chooseFiles(4);
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+    await waitFor(() => {
+      expect(memory.calls.create).toBe(1);
+    });
+    expect(memory.lastInput()?.cashless).toBe(23.45);
+    expect(memory.lastInput()?.shiftTotal).toBe(23.45);
+  });
+
+  it("при фокусе очищает предзаполненное число и оставляет уже введённое", async () => {
+    const memory = createMemoryApi({
+      reports: [previousReport({ date: "2026-11-24", shift: "night", mileageEnd: 120.5, cashEnd: 40 })],
+    });
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+    await waitFor(() => {
+      expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("120.5");
+    });
+
+    const wash = numberField(shiftReportMessages.wash) as HTMLInputElement;
+    const mileageStart = numberField(shiftReportMessages.mileageStart) as HTMLInputElement;
+    const cashStart = numberField(shiftReportMessages.cashStart) as HTMLInputElement;
+    const cashEnd = numberField(shiftReportMessages.cashEnd) as HTMLInputElement;
+    const shiftTotal = numberField(shiftReportMessages.shiftTotal) as HTMLInputElement;
+    const cashTips = numberField(shiftReportMessages.cashTips) as HTMLInputElement;
+    const date = document.querySelector('input[type="date"]') as HTMLInputElement;
+
+    expect(wash.value).toBe("0");
+    expect(cashStart.value).toBe("40");
+    expect(cashEnd.value).toBe("40");
+    expect(shiftTotal.value).toBe("0");
+    expect(cashTips.value).toBe("");
+
+    fireEvent.focus(wash);
+    expect(wash.value).toBe("");
+    fireEvent.blur(wash);
+    fireEvent.focus(wash);
+    expect(wash.value).toBe("");
+
+    fireEvent.focus(mileageStart);
+    expect(mileageStart.value).toBe("");
+    fireEvent.focus(cashStart);
+    expect(cashStart.value).toBe("");
+    fireEvent.focus(cashEnd);
+    expect(cashEnd.value).toBe("");
+    fireEvent.focus(shiftTotal);
+    expect(shiftTotal.value).toBe("");
+    fireEvent.focus(cashTips);
+    expect(cashTips.value).toBe("");
+
+    fireEvent.focus(date);
+    expect(date.value).toBe("2026-11-25");
+
+    fireEvent.change(wash, { target: { value: "23.45" } });
+    fireEvent.blur(wash);
+    fireEvent.focus(wash);
+    expect(wash.value).toBe("23.45");
+
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.reset }));
+    await waitFor(() => {
+      expect((numberField(shiftReportMessages.wash) as HTMLInputElement).value).toBe("0");
+      expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("120.5");
+    });
+    fireEvent.focus(numberField(shiftReportMessages.wash));
+    expect((numberField(shiftReportMessages.wash) as HTMLInputElement).value).toBe("");
+    fireEvent.focus(numberField(shiftReportMessages.mileageStart));
+    expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("");
+  });
+
+  it("пустое обязательное поле после очистки не создаёт отчёт", async () => {
+    const memory = createMemoryApi();
+    renderPage(memory.api);
+    await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
+
+    fireEvent.focus(numberField(shiftReportMessages.mileageStart));
+    expect((numberField(shiftReportMessages.mileageStart) as HTMLInputElement).value).toBe("");
+    chooseFiles(4);
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
+    expect(memory.calls.create).toBe(0);
+    expect(numberField(shiftReportMessages.mileageStart).getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(shiftReportMessages.fieldError.required)).toBeTruthy();
+  });
+
   it("ошибка поля с сервера подсвечивает это поле", async () => {
     const memory = createMemoryApi({ failure: { fields: { cash: "number" } } });
     renderPage(memory.api);
     await screen.findByRole("heading", { name: shiftReportMessages.createForCar(plate) });
 
     fillNumbers(zeroValues());
+    const cashField = numberField(shiftReportMessages.cash);
+    fireEvent.focus(cashField);
+    fireEvent.change(cashField, { target: { value: "0" } });
     chooseFiles(4);
     fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.create }));
 
-    const cash = await screen.findByRole("spinbutton", { name: shiftReportMessages.cash });
+    const cash = await screen.findByRole("textbox", { name: shiftReportMessages.cash });
     await waitFor(() => {
       expect(memory.calls.create).toBe(1);
     });
