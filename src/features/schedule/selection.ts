@@ -40,8 +40,7 @@ function windowEnd(today: Date): Date {
 }
 
 export function isSelectable(date: Date, today: Date): boolean {
-  const value = dateValue(date);
-  return value >= dateValue(today) && value <= dateValue(windowEnd(today));
+  return dateValue(date) <= dateValue(windowEnd(today));
 }
 
 export function openMonths(today: Date): readonly [CalendarMonth, CalendarMonth] {

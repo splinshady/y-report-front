@@ -242,7 +242,7 @@ describe("SchedulePage", () => {
     HTMLElement.prototype.scrollIntoView = function scrollIntoView() {};
   });
 
-  it("прошедший день недоступен, сегодня ставит день и повтор снимает", async () => {
+  it("прошедший день ставит смену, сегодня ставит день и повтор снимает", async () => {
     await renderSchedule();
 
     expect(screen.getByRole("heading", { name: scheduleMessages.titleForCar(defaultPlate) })).toBeTruthy();
@@ -253,11 +253,29 @@ describe("SchedulePage", () => {
     expect(document.querySelector("[data-slot=calendar]")).toBeTruthy();
 
     const past = dayButton(new Date(2026, 10, 24));
-    expect((past as HTMLButtonElement).disabled).toBe(true);
+    expect((past as HTMLButtonElement).disabled).toBe(false);
     expect(past.textContent).toBe("24");
     fireEvent.click(past);
-    expect(past.className).not.toContain("bg-tile-blue");
-    expect(past.className).not.toContain("bg-tile-lilac");
+    expect(dayButton(new Date(2026, 10, 24)).className).toContain("bg-tile-blue");
+    expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("bg-tile-lilac");
+    fireEvent.click(dayButton(new Date(2026, 10, 24)));
+    expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("bg-tile-blue");
+    expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("bg-tile-lilac");
+
+    fireEvent.click(modeButton(scheduleMessages.period));
+    fireEvent.click(dayButton(new Date(2026, 10, 20)));
+    fireEvent.click(dayButton(new Date(2026, 10, 22)));
+    expect(modeButton(scheduleMessages.period).getAttribute("aria-pressed")).toBe("false");
+    expect(dayButton(new Date(2026, 10, 20)).className).toContain("bg-tile-blue");
+    expect(dayButton(new Date(2026, 10, 21)).className).toContain("bg-tile-blue");
+    expect(dayButton(new Date(2026, 10, 22)).className).toContain("bg-tile-blue");
+
+    fireEvent.click(modeButton(scheduleMessages.createRequest));
+    await settle();
+    expect(dayButton(new Date(2026, 10, 20)).className).toContain("bg-tile-sage");
+    expect(
+      screen.getByText(scheduleMessages.periodLine(new Date(2026, 10, 20), new Date(2026, 10, 22), "day")),
+    ).toBeTruthy();
 
     const todayButton = dayButton(today);
     expect((todayButton as HTMLButtonElement).disabled).toBe(false);
@@ -335,20 +353,24 @@ describe("SchedulePage", () => {
     expect(period.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(period);
 
-    fireEvent.click(dayButton(new Date(2026, 10, 24)));
-    fireEvent.click(dayButton(new Date(2026, 10, 20)));
+    showMonth(2027, 0);
+    fireEvent.click(dayButton(new Date(2027, 0, 1)));
+    fireEvent.click(dayButton(new Date(2027, 0, 2)));
     expect(period.getAttribute("aria-pressed")).toBe("true");
-    expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("ring-foreground");
-    expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("bg-tile-blue");
-    expect(dayButton(new Date(2026, 10, 20)).getAttribute("aria-pressed")).not.toBe("true");
+    expect(dayButton(new Date(2027, 0, 1)).className).not.toContain("ring-foreground");
+    expect(dayButton(new Date(2027, 0, 1)).className).not.toContain("bg-tile-blue");
+    expect(dayButton(new Date(2027, 0, 2)).getAttribute("aria-pressed")).not.toBe("true");
 
+    showMonth(2026, 10);
     fireEvent.click(dayButton(today));
     expect(dayButton(today).className).toContain("ring-foreground");
     expect(dayButton(today).getAttribute("aria-pressed")).toBe("true");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
 
-    fireEvent.click(dayButton(new Date(2026, 10, 24)));
+    showMonth(2027, 0);
+    fireEvent.click(dayButton(new Date(2027, 0, 1)));
     expect(period.getAttribute("aria-pressed")).toBe("true");
+    showMonth(2026, 10);
     expect(dayButton(today).className).toContain("ring-foreground");
     expect(dayButton(today).className).not.toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 26)).className).not.toContain("bg-tile-blue");
@@ -442,7 +464,7 @@ describe("SchedulePage", () => {
     expect(period.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("период с 30 ноября по 2 декабря заполняет эти дни и пропускает 24 ноября", async () => {
+  it("период с 30 ноября по 2 декабря заполняет эти дни и не трогает 24 ноября", async () => {
     await renderSchedule();
 
     fireEvent.click(modeButton(scheduleMessages.period));
@@ -459,7 +481,7 @@ describe("SchedulePage", () => {
     expect(dayButton(new Date(2026, 10, 30)).className).toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 29)).className).not.toContain("bg-tile-blue");
     expect(dayButton(new Date(2026, 10, 24)).className).not.toContain("bg-tile-blue");
-    expect((dayButton(new Date(2026, 10, 24)) as HTMLButtonElement).disabled).toBe(true);
+    expect((dayButton(new Date(2026, 10, 24)) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("создание запроса красит дни и пишет их в список, утверждение меняет цвет", async () => {
@@ -618,7 +640,7 @@ describe("SchedulePage", () => {
     expect(dayButton(new Date(2026, 10, 26)).className).toContain("bg-tile-sage");
   });
 
-  it("остальные месяцы и годы можно смотреть, но дни вне окна не назначаются", async () => {
+  it("прошедшие месяцы назначаются, месяцы после следующего только смотрятся", async () => {
     await renderSchedule();
 
     const previous = modeButton(scheduleMessages.previousMonth);
@@ -629,9 +651,9 @@ describe("SchedulePage", () => {
     fireEvent.click(previous);
     expect(screen.getAllByText(scheduleMessages.monthLabel(2026, 9)).length).toBeGreaterThan(0);
     const october = dayButton(new Date(2026, 9, 31));
-    expect((october as HTMLButtonElement).disabled).toBe(true);
+    expect((october as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(october);
-    expect(october.className).not.toContain("bg-tile-blue");
+    expect(dayButton(new Date(2026, 9, 31)).className).toContain("bg-tile-blue");
 
     fireEvent.click(modeButton(scheduleMessages.nextMonth));
     fireEvent.click(modeButton(scheduleMessages.nextMonth));
