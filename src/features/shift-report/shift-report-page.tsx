@@ -23,7 +23,6 @@ import {
   shiftReportFieldErrors,
   shiftReportPhotoKeys,
   shiftReportPhotoMax,
-  shiftReportPhotoMin,
   type ShiftReportEntryKey,
   type ShiftReportField,
   type ShiftReportFieldCode,
@@ -421,8 +420,7 @@ export function ShiftReportPage({
       lineTime == null ||
       cashStart == null ||
       cashEnd == null ||
-      shiftTotal == null ||
-      photoFiles.length < shiftReportPhotoMin
+      shiftTotal == null
     ) {
       return;
     }
@@ -803,7 +801,7 @@ export function ShiftReportPage({
         ) : null}
         {photoError ? (
           <p id="shift-report-photos-error" className="font-sans text-sm text-destructive">
-            {photoError === "image" ? shiftReportMessages.fieldError.image : shiftReportMessages.photoMissing}
+            {shiftReportMessages.fieldError.image}
           </p>
         ) : null}
         {formError ? (
