@@ -1,80 +1,43 @@
 import { Link } from "@tanstack/react-router";
-import { authClient } from "../lib/auth-client";
-import { accountMessages } from "../messages/account";
+import { Calendar, FileText, Settings, User } from "lucide-react";
 import { navigationMessages } from "../messages/navigation";
 import { paths } from "../routes/paths";
-import { AccountAvatar } from "./ui/avatar";
 import { pageGutterClassName } from "./page-layout";
 import { controlClassName } from "../lib/interactive";
 
 const navItemClassName =
-  `flex min-h-touch min-w-0 flex-1 items-center justify-center whitespace-nowrap sm:flex-none ${controlClassName} hover:text-foreground`;
+  `flex min-h-touch min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap sm:flex-none sm:flex-row ${controlClassName} hover:text-foreground`;
 
-export function AppNav({ hasTaxiPark }: { hasTaxiPark: boolean }) {
-  const { data } = authClient.useSession();
-  const name = data?.user.name;
-  const avatarLabel = name ? accountMessages.avatar(name) : accountMessages.avatarFallback;
+const tabs = [
+  { to: paths.schedule, label: navigationMessages.schedule, icon: Calendar },
+  { to: paths.reports, label: navigationMessages.reports, icon: FileText },
+  { to: paths.settings, label: navigationMessages.settings, icon: Settings },
+  { to: paths.account, label: navigationMessages.account, icon: User },
+] as const;
 
+export function AppNav() {
   return (
     <nav
       aria-label={navigationMessages.menu}
-      className={`flex w-full flex-nowrap items-center border-b border-border bg-background font-sans text-xs sm:gap-x-6 ${pageGutterClassName}`}
-      style={{ paddingTop: "env(safe-area-inset-top)" }}
+      className={`flex w-full flex-nowrap items-center border-t border-border bg-background pb-[env(safe-area-inset-bottom)] font-sans text-xs sm:border-t-0 sm:border-b sm:gap-x-6 sm:pb-0 sm:pt-[env(safe-area-inset-top)] ${pageGutterClassName}`}
     >
       <div className="flex min-w-0 flex-1 flex-nowrap sm:gap-x-6">
-      <Link
-        to={paths.home}
-        activeOptions={{ exact: true }}
-        className={navItemClassName}
-        activeProps={{ className: "font-medium text-foreground" }}
-        inactiveProps={{ className: "text-muted-foreground" }}
-      >
-        {navigationMessages.home}
-      </Link>
-      {hasTaxiPark ? (
-        <Link
-          to={paths.schedule}
-          className={navItemClassName}
-          activeProps={{ className: "font-medium text-foreground" }}
-          inactiveProps={{ className: "text-muted-foreground" }}
-        >
-          {navigationMessages.schedule}
-        </Link>
-      ) : null}
-      {hasTaxiPark ? (
-        <Link
-          to={paths.reports}
-          className={navItemClassName}
-          activeProps={{ className: "font-medium text-foreground" }}
-          inactiveProps={{ className: "text-muted-foreground" }}
-        >
-          {navigationMessages.reports}
-        </Link>
-      ) : null}
-      <Link
-        to={paths.settings}
-        className={navItemClassName}
-        activeProps={{ className: "font-medium text-foreground" }}
-        inactiveProps={{ className: "text-muted-foreground" }}
-      >
-        {navigationMessages.settings}
-      </Link>
-      <Link
-        to={paths.account}
-        className={navItemClassName}
-        activeProps={{ className: "font-medium text-foreground" }}
-        inactiveProps={{ className: "text-muted-foreground" }}
-      >
-        {navigationMessages.account}
-      </Link>
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <Link
+              key={tab.to}
+              to={tab.to}
+              className={navItemClassName}
+              activeProps={{ className: "font-medium text-foreground" }}
+              inactiveProps={{ className: "text-muted-foreground" }}
+            >
+              <Icon className="size-5 sm:hidden" aria-hidden />
+              {tab.label}
+            </Link>
+          );
+        })}
       </div>
-      <Link
-        to={paths.account}
-        aria-label={avatarLabel}
-        className={`ml-2 flex min-h-touch shrink-0 items-center ${controlClassName}`}
-      >
-        <AccountAvatar name={name} image={data?.user.image} size="menu" labelled={false} />
-      </Link>
     </nav>
   );
 }
