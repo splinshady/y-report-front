@@ -11,7 +11,6 @@ import { carsMessages } from "../features/cars/messages";
 import { scheduleMessages } from "../features/schedule/messages";
 import { shiftReportMessages } from "../features/shift-report/messages";
 import { accountMessages } from "../messages/account";
-import { homeMessages } from "../messages/home";
 import { navigationMessages } from "../messages/navigation";
 import { reportsMessages } from "../messages/reports";
 import { teamMessages } from "../features/team/messages";
@@ -224,20 +223,13 @@ const workerMembership = {
 };
 
 const tabLabels = [
-  navigationMessages.home,
   navigationMessages.schedule,
   navigationMessages.reports,
   navigationMessages.settings,
   navigationMessages.account,
 ] as const;
 
-const shellTabLabels = [
-  navigationMessages.home,
-  navigationMessages.settings,
-  navigationMessages.account,
-] as const;
-
-const guardedPaths = [paths.home, paths.reports, paths.settings, paths.account] as const;
+const guardedPaths = [paths.home, paths.schedule, paths.reports, paths.settings, paths.account] as const;
 
 async function renderPath(path: string) {
   const router = createRouter({
@@ -293,8 +285,15 @@ async function expectNavigation(
   expect(navigation.className).toContain("font-sans");
   expect(navigation.className).toContain("text-xs");
   expect(navigation.className).toContain(pageGutterClassName);
-  expect(navigation.style.paddingTop).toBe("env(safe-area-inset-top)");
-  expect(navigation.parentElement?.style.paddingBottom).toBe("env(safe-area-inset-bottom)");
+  expect(navigation.className).toContain("pb-[env(safe-area-inset-bottom)]");
+  expect(navigation.className).toContain("sm:pt-[env(safe-area-inset-top)]");
+  expect(navigation.parentElement?.className).toContain("order-last");
+  expect(navigation.parentElement?.className).toContain("sm:order-first");
+  expect(navigation.parentElement?.parentElement?.className).toContain("pt-[env(safe-area-inset-top)]");
+  expect(navigation.parentElement?.parentElement?.className).toContain(
+    "sm:pb-[env(safe-area-inset-bottom)]",
+  );
+  expect(screen.queryByRole("link", { name: accountMessages.avatar(sessionUser.user.name) })).toBeNull();
 }
 
 describe("index route", () => {
@@ -308,15 +307,28 @@ describe("index route", () => {
     reportsState.current = [];
   });
 
-  it("при сессии / показывает текст основы клиента", async () => {
+  it("при сессии / с парком ведёт на расписание", async () => {
+    sessionState.current = sessionUser;
+    taxiParkState.membership.current = ownerMembership;
+
+    const router = await renderPath(paths.home);
+
+    expect(router.state.location.pathname).toBe(paths.schedule);
+    const heading = await screen.findByRole("heading", { name: scheduleMessages.title });
+    const schedulePage = heading.closest(".max-w-screen-xl");
+    expect(schedulePage?.className).toContain(pageGutterClassName);
+    expect(heading.closest("[data-slot=scroll-area]")?.contains(schedulePage)).toBe(true);
+    await expectNavigation(navigationMessages.schedule);
+  });
+
+  it("при сессии / без парка ведёт на настройки", async () => {
     sessionState.current = sessionUser;
 
-    await renderPath(paths.home);
+    const router = await renderPath(paths.home);
 
-    const homeText = await screen.findByText(homeMessages.ready);
-    const homePage = homeText.closest(".max-w-screen-xl");
-    expect(homePage?.className).toContain(pageGutterClassName);
-    expect(homeText.closest("[data-slot=scroll-area]")?.contains(homePage)).toBe(true);
+    expect(router.state.location.pathname).toBe(paths.settings);
+    expect(await screen.findByRole("heading", { name: settingsMessages.title })).toBeTruthy();
+    await expectNavigation(navigationMessages.settings);
   });
 
   it("на четырёх экранах четыре вкладки, текущая одна и отличается", async () => {
@@ -324,7 +336,6 @@ describe("index route", () => {
     taxiParkState.membership.current = ownerMembership;
 
     const screens = [
-      { path: paths.home, current: navigationMessages.home },
       { path: paths.schedule, current: navigationMessages.schedule },
       { path: paths.reports, current: navigationMessages.reports },
       { path: paths.settings, current: navigationMessages.settings },
@@ -338,10 +349,30 @@ describe("index route", () => {
     }
   });
 
+  it("на вложенных путях текущая вкладка одна", async () => {
+    sessionState.current = sessionUser;
+    taxiParkState.membership.current = ownerMembership;
+    carsState.current = [{ id: "car-1", plate: "А001АА77", hasPhoto: false }];
+
+    const nested = [
+      { path: paths.carSchedule.replace("$carId", "car-1"), current: navigationMessages.schedule },
+      { path: paths.carReports.replace("$carId", "car-1"), current: navigationMessages.reports },
+      { path: paths.carSettings.replace("$carId", "car-1"), current: navigationMessages.settings },
+      { path: paths.drivers, current: navigationMessages.settings },
+    ] as const;
+
+    for (const screenCase of nested) {
+      await renderPath(screenCase.path);
+      await expectNavigation(screenCase.current);
+      cleanup();
+    }
+  });
+
   it("переключатель темы только в аккаунте", async () => {
     sessionState.current = sessionUser;
+    taxiParkState.membership.current = ownerMembership;
 
-    await renderPath(paths.home);
+    await renderPath(paths.schedule);
     expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
 
     cleanup();
@@ -351,21 +382,6 @@ describe("index route", () => {
     cleanup();
     await renderPath(paths.account);
     expect(screen.getAllByRole("group", { name: themeMessages.title })).toHaveLength(1);
-  });
-
-  it("аватар справа в меню ведёт в аккаунт", async () => {
-    sessionState.current = sessionUser;
-
-    await renderPath(paths.home);
-
-    const navigation = await screen.findByRole("navigation", { name: navigationMessages.menu });
-    const avatarLink = screen.getByRole("link", {
-      name: accountMessages.avatar(sessionUser.user.name),
-    });
-
-    expect(avatarLink.getAttribute("href")).toBe(paths.account);
-    expect(navigation.lastElementChild).toBe(avatarLink);
-    expect(avatarLink.textContent).toBe("МС");
   });
 
   it("у отчётов и настроек есть свой заголовок", async () => {
@@ -464,23 +480,6 @@ describe("index route", () => {
     ).toBe("МС");
   });
 
-  it("при сессии с главной открывается расписание", async () => {
-    sessionState.current = sessionUser;
-    taxiParkState.membership.current = ownerMembership;
-
-    const router = await renderPath(paths.home);
-    expect(await screen.findByText(homeMessages.ready)).toBeTruthy();
-
-    const link = await screen.findByRole("link", { name: scheduleMessages.open });
-    expect(link.getAttribute("href")).toBe(paths.schedule);
-
-    fireEvent.click(link);
-    await router.load();
-
-    expect(router.state.location.pathname).toBe(paths.schedule);
-    expect(await screen.findByRole("heading", { name: scheduleMessages.title })).toBeTruthy();
-  });
-
   it("прямой путь расписания показывает заголовок и вкладку расписания", async () => {
     sessionState.current = sessionUser;
     taxiParkState.membership.current = ownerMembership;
@@ -495,7 +494,6 @@ describe("index route", () => {
     const scheduleTab = within(navigation).getByRole("link", { name: navigationMessages.schedule });
     expect(scheduleTab.getAttribute("href")).toBe(paths.schedule);
     expect(scheduleTab.getAttribute("aria-current")).toBe("page");
-    expect(within(navigation).queryByRole("link", { name: scheduleMessages.open })).toBeNull();
   });
 
   it("без сессии расписание ведёт на вход", async () => {
@@ -518,47 +516,54 @@ describe("index route", () => {
     expect(avatar.getAttribute("src")).toBe(image);
   });
 
-  it("без таксопарка скрывает расписание и отчёты и не открывает их страницы", async () => {
+  it("без таксопарка четыре вкладки остаются, расписание и отчёты объясняют что нужен парк", async () => {
     sessionState.current = sessionUser;
+    carsState.current = [{ id: "car-1", plate: "А001АА77", hasPhoto: false }];
 
-    await renderPath(paths.home);
-    expect(await screen.findByText(homeMessages.ready)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: scheduleMessages.open })).toBeNull();
-    expect(screen.queryByRole("link", { name: navigationMessages.schedule })).toBeNull();
-    expect(screen.queryByRole("link", { name: navigationMessages.reports })).toBeNull();
-    await expectNavigation(navigationMessages.home, shellTabLabels);
+    await renderPath(paths.settings);
+    await expectNavigation(navigationMessages.settings);
     cleanup();
 
     const schedule = await renderPath(paths.schedule);
-    expect(schedule.state.location.pathname).toBe(paths.home);
-    expect(await screen.findByText(homeMessages.ready)).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: scheduleMessages.title })).toBeNull();
+    expect(schedule.state.location.pathname).toBe(paths.schedule);
+    expect(await screen.findByRole("heading", { name: scheduleMessages.title })).toBeTruthy();
+    expect(screen.getByText(scheduleMessages.needsPark)).toBeTruthy();
+    const scheduleSettings = screen.getByRole("link", { name: scheduleMessages.toSettings });
+    expect(scheduleSettings.getAttribute("href")).toBe(paths.settings);
+    expect(scheduleSettings.className).toContain("min-h-touch");
+    expect(screen.queryByRole("button", { name: "А001АА77" })).toBeNull();
     expect(document.querySelector("[data-slot=calendar]")).toBeNull();
+    await expectNavigation(navigationMessages.schedule);
     cleanup();
 
     const reports = await renderPath(paths.reports);
-    expect(reports.state.location.pathname).toBe(paths.home);
-    expect(await screen.findByText(homeMessages.ready)).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: reportsMessages.title })).toBeNull();
+    expect(reports.state.location.pathname).toBe(paths.reports);
+    expect(await screen.findByRole("heading", { name: reportsMessages.title })).toBeTruthy();
+    expect(screen.getByText(reportsMessages.needsPark)).toBeTruthy();
+    const reportsSettings = screen.getByRole("link", { name: reportsMessages.toSettings });
+    expect(reportsSettings.getAttribute("href")).toBe(paths.settings);
+    expect(reportsSettings.className).toContain("min-h-touch");
+    expect(screen.queryByRole("button", { name: "А001АА77" })).toBeNull();
+    await expectNavigation(navigationMessages.reports);
     cleanup();
 
     const carSchedule = await renderPath(paths.carSchedule.replace("$carId", "car-1"));
-    expect(carSchedule.state.location.pathname).toBe(paths.home);
+    expect(carSchedule.state.location.pathname).toBe(paths.settings);
     expect(document.querySelector("[data-slot=calendar]")).toBeNull();
     cleanup();
 
     const shiftReport = await renderPath(paths.carReports.replace("$carId", "car-1"));
-    expect(shiftReport.state.location.pathname).toBe(paths.home);
+    expect(shiftReport.state.location.pathname).toBe(paths.settings);
     expect(screen.queryByRole("link", { name: shiftReportMessages.create })).toBeNull();
     cleanup();
 
     const carSettings = await renderPath(paths.carSettings.replace("$carId", "car-1"));
-    expect(carSettings.state.location.pathname).toBe(paths.home);
+    expect(carSettings.state.location.pathname).toBe(paths.settings);
     expect(screen.queryByRole("button", { name: carsMessages.save })).toBeNull();
     cleanup();
 
     const createReport = await renderPath(paths.shiftReportCreate.replace("$carId", "car-1"));
-    expect(createReport.state.location.pathname).toBe(paths.home);
+    expect(createReport.state.location.pathname).toBe(paths.settings);
     expect(screen.queryByRole("button", { name: shiftReportMessages.create })).toBeNull();
   });
 
@@ -589,8 +594,7 @@ describe("index route", () => {
     expect(drivers.getAttribute("href")).toBe(paths.drivers);
     expect(drivers.className).toContain("min-h-touch");
     expect(screen.queryByRole("group", { name: themeMessages.title })).toBeNull();
-    expect(screen.getByRole("link", { name: navigationMessages.schedule })).toBeTruthy();
-    expect(screen.getByRole("link", { name: navigationMessages.reports })).toBeTruthy();
+    await expectNavigation(navigationMessages.settings);
     expect(router.state.location.pathname).toBe(paths.settings);
   });
 
@@ -641,10 +645,10 @@ describe("index route", () => {
     sessionState.current = sessionUser;
     taxiParkState.membership.current = workerMembership;
 
-    await renderPath(paths.home);
-    expect(await screen.findByRole("link", { name: scheduleMessages.open })).toBeTruthy();
-    expect(screen.getByRole("link", { name: navigationMessages.schedule })).toBeTruthy();
-    expect(screen.getByRole("link", { name: navigationMessages.reports })).toBeTruthy();
+    const home = await renderPath(paths.home);
+    expect(home.state.location.pathname).toBe(paths.schedule);
+    expect(await screen.findByRole("heading", { name: scheduleMessages.title })).toBeTruthy();
+    await expectNavigation(navigationMessages.schedule);
     cleanup();
 
     const schedule = await renderPath(paths.schedule);

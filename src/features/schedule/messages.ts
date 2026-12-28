@@ -35,6 +35,8 @@ export const scheduleMessages = {
   titleForCar: (plate: string) => `Расписание для ${plate}`,
   back: "Назад",
   open: "К расписанию",
+  needsPark: "Чтобы открыть этот раздел, нужен таксопарк. Создайте его в настройках.",
+  toSettings: "К настройкам",
   day: "День",
   night: "Ночь",
   period: "Период",
