@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   BadgePercentIcon,
   BanknoteIcon,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { MoneyAmount } from "../../components/ui/belarusian-ruble";
+import { Button } from "../../components/ui/button";
 import { textLinkClassName } from "../../components/ui/type";
 import { cn } from "../../lib/utils";
 import { paths } from "../../routes/paths";
@@ -123,9 +124,12 @@ export function ShiftReportView({
   api: ShiftReportApi;
   carsApi: Pick<CarsApi, "list">;
 }) {
+  const navigate = useNavigate();
   const [plate, setPlate] = useState<string | null>(null);
   const [report, setReport] = useState<ShiftReport | null>(null);
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -280,6 +284,62 @@ export function ShiftReportView({
           {photoUrls.map((url) => (
             <img key={url} src={url} alt="" className="aspect-square w-full rounded-xl object-cover" />
           ))}
+        </div>
+      ) : null}
+
+      {report.canEdit ? (
+        <div className="flex flex-col gap-2">
+          <Button asChild>
+            <Link to={paths.shiftReportEdit} params={{ carId, reportId }}>
+              {shiftReportMessages.edit}
+            </Link>
+          </Button>
+          {confirmingDelete ? (
+            <div className="flex flex-col gap-2">
+              <p className="font-sans text-sm text-foreground">{shiftReportMessages.removeConfirm}</p>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deleting}
+                onClick={() => {
+                  if (deleting) {
+                    return;
+                  }
+                  setDeleting(true);
+                  void api
+                    .remove(report.id)
+                    .then(() => {
+                      void navigate({ to: paths.carReports, params: { carId } });
+                    })
+                    .catch(() => {
+                      setDeleting(false);
+                    });
+                }}
+              >
+                {shiftReportMessages.removeConfirmAction}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deleting}
+                onClick={() => {
+                  setConfirmingDelete(false);
+                }}
+              >
+                {shiftReportMessages.cancel}
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setConfirmingDelete(true);
+              }}
+            >
+              {shiftReportMessages.remove}
+            </Button>
+          )}
         </div>
       ) : null}
     </div>

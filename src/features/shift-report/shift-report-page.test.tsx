@@ -69,6 +69,8 @@ function previousReport(partial: Pick<ShiftReport, "date" | "shift"> & Partial<S
     fuel: 0,
     cashTips: null,
     shiftTotal: 0,
+    canEdit: true,
+    canEditCashTips: true,
     driver: { name: "Анна", image: null },
     ...partial,
   };
@@ -121,9 +123,17 @@ function createMemoryApi(options?: {
         fuel: input.fuel,
         cashTips: input.cashTips,
         shiftTotal: input.shiftTotal,
+        canEdit: true,
+        canEditCashTips: true,
         driver: { name: "Анна", image: null },
       };
       return stored;
+    },
+    async update() {
+      throw new Error("unused");
+    },
+    async remove() {
+      throw new Error("unused");
     },
     async readPhoto() {
       return new Blob([Uint8Array.from([1, 2, 3])], { type: "image/png" });

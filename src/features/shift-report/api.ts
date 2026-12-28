@@ -24,6 +24,8 @@ export const shiftReportSchema = z.object({
   fuel: z.number(),
   cashTips: z.number().nullable(),
   shiftTotal: z.number(),
+  canEdit: z.boolean(),
+  canEditCashTips: z.boolean(),
   driver: z.object({
     name: z.string(),
     image: z.string().nullable(),
@@ -38,6 +40,12 @@ export type ShiftReportPhotoFile = {
   contentType: string;
   data: string;
 };
+
+export type ShiftReportKeptPhoto = {
+  slot: number;
+};
+
+export type ShiftReportUpdatePhoto = ShiftReportKeptPhoto | ShiftReportPhotoFile;
 
 export type ShiftReportInput = {
   carId: string;
@@ -57,6 +65,23 @@ export type ShiftReportInput = {
   cashTips: number | null;
   shiftTotal: number;
   photos: ShiftReportPhotoFile[];
+};
+
+export type ShiftReportUpdateInput = {
+  mileageStart: number;
+  mileageEnd: number;
+  cashless: number;
+  cash: number;
+  discount: number;
+  tip: number;
+  wash: number;
+  lineTime: number;
+  cashStart: number;
+  cashEnd: number;
+  fuel: number;
+  cashTips: number | null;
+  shiftTotal: number;
+  photos: ShiftReportUpdatePhoto[];
 };
 
 export const shiftReportListSchema = z.object({
@@ -115,6 +140,8 @@ export type ShiftReportApi = {
   readById: (reportId: string) => Promise<ShiftReport | null>;
   read: (carId: string, date: string, shift: ShiftReportShift) => Promise<ShiftReport | null>;
   create: (input: ShiftReportInput) => Promise<ShiftReport>;
+  update: (reportId: string, input: ShiftReportUpdateInput) => Promise<ShiftReport>;
+  remove: (reportId: string) => Promise<void>;
   readPhoto: (reportId: string, slot: number) => Promise<Blob | null>;
 };
 
@@ -163,6 +190,32 @@ export const shiftReportApi: ShiftReportApi = {
     }
 
     return shiftReportSchema.parse(await response.json());
+  },
+  async update(reportId, input) {
+    const response = await fetch(apiPaths.shiftReportById(reportId), {
+      method: "PUT",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => null);
+      const parsed = shiftReportErrorSchema.safeParse(body);
+      const fields = parsed.success ? (parsed.data.fields ?? {}) : {};
+      const form = parsed.success ? (parsed.data.form ?? null) : null;
+      throw new ShiftReportRequestError(fields, form);
+    }
+
+    return shiftReportSchema.parse(await response.json());
+  },
+  async remove(reportId) {
+    const response = await fetch(apiPaths.shiftReportById(reportId), {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!response.ok) {
+      throw new Error("Shift report request failed");
+    }
   },
   async readPhoto(reportId, slot) {
     const response = await fetch(apiPaths.shiftReportPhoto(reportId, slot), { credentials: "include" });

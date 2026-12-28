@@ -66,6 +66,8 @@ const { signInSocial, sessionState, clientOptions, taxiParkState, carsState, rep
         fuel: number;
         cashTips: number | null;
         shiftTotal: number;
+        canEdit: boolean;
+        canEditCashTips: boolean;
         driver: { name: string; image: string | null };
       }[],
     },
@@ -117,6 +119,8 @@ vi.mock("../features/shift-report/api", async (importOriginal) => {
           fuel: input.fuel,
           cashTips: input.cashTips,
           shiftTotal: input.shiftTotal,
+          canEdit: true,
+          canEditCashTips: true,
           driver: {
             name: sessionState.current?.user.name ?? "",
             image: sessionState.current?.user.image ?? null,
@@ -124,6 +128,18 @@ vi.mock("../features/shift-report/api", async (importOriginal) => {
         };
         reportsState.current = [...reportsState.current, report];
         return report;
+      },
+      update: async (reportId: string, input: { shiftTotal: number }) => {
+        const current = reportsState.current.find((report) => report.id === reportId);
+        if (!current) {
+          throw new Error("missing");
+        }
+        const updated = { ...current, ...input, canEdit: true, canEditCashTips: current.canEditCashTips };
+        reportsState.current = reportsState.current.map((report) => (report.id === reportId ? updated : report));
+        return updated;
+      },
+      remove: async (reportId: string) => {
+        reportsState.current = reportsState.current.filter((report) => report.id !== reportId);
       },
       readPhoto: async () => new Blob([Uint8Array.from([1])], { type: "image/png" }),
     },
@@ -716,6 +732,8 @@ describe("index route", () => {
         fuel: 0,
         cashTips: null,
         shiftTotal: 11,
+        canEdit: true,
+        canEditCashTips: true,
         driver: { name: "Мария Соколова", image: null },
       },
     ];
