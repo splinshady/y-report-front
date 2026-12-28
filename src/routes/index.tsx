@@ -38,7 +38,6 @@ import { ShiftReportView } from "../features/shift-report/shift-report-view";
 import { authClient, signInWithYandex } from "../lib/auth-client";
 import { createTaxiPark, loadTaxiParkMembership } from "../lib/taxi-park";
 import { accountMessages } from "../messages/account";
-import { homeMessages } from "../messages/home";
 import { reportsMessages } from "../messages/reports";
 import { settingsMessages } from "../messages/settings";
 import { signInMessages } from "../messages/sign-in";
@@ -50,26 +49,42 @@ async function hasSession() {
   return data != null;
 }
 
-function HomePage() {
-  const { membership } = indexRoute.useRouteContext();
-
+function NeedsParkNotice({
+  title,
+  description,
+  toSettings,
+}: {
+  title: string;
+  description: string;
+  toSettings: string;
+}) {
   return (
     <>
-      <p>{homeMessages.ready}</p>
-      {membership ? (
-        <Link
-          to={paths.schedule}
-          className={`mt-4 inline-flex min-h-touch items-center ${textLinkClassName}`}
-        >
-          {scheduleMessages.open}
-        </Link>
-      ) : null}
+      <PageTitle>{title}</PageTitle>
+      <p className="mt-6 font-sans text-body tracking-body text-foreground">{description}</p>
+      <Link
+        to={paths.settings}
+        className={`mt-4 inline-flex min-h-touch items-center ${textLinkClassName}`}
+      >
+        {toSettings}
+      </Link>
     </>
   );
 }
 
 function ScheduleRoute() {
   const router = useRouter();
+  const { membership } = scheduleRoute.useRouteContext();
+
+  if (membership == null) {
+    return (
+      <NeedsParkNotice
+        title={scheduleMessages.title}
+        description={scheduleMessages.needsPark}
+        toSettings={scheduleMessages.toSettings}
+      />
+    );
+  }
 
   return (
     <>
@@ -170,6 +185,17 @@ function AccountPage() {
 
 function ReportsPage() {
   const router = useRouter();
+  const { membership } = reportsRoute.useRouteContext();
+
+  if (membership == null) {
+    return (
+      <NeedsParkNotice
+        title={reportsMessages.title}
+        description={reportsMessages.needsPark}
+        toSettings={reportsMessages.toSettings}
+      />
+    );
+  }
 
   return (
     <>
@@ -344,7 +370,6 @@ const navLayoutRoute = createRoute({
     }
   },
   component: function NavLayout() {
-    const { membership } = navLayoutRoute.useRouteContext();
     const reportList = useRouterState({
       select: (state) => {
         const [section, carId, extra] = state.location.pathname.split("/").filter(Boolean);
@@ -352,8 +377,10 @@ const navLayoutRoute = createRoute({
       },
     });
     return (
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <AppNav hasTaxiPark={membership != null} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden pt-[env(safe-area-inset-top)] sm:pt-0 sm:pb-[env(safe-area-inset-bottom)]">
+        <div className="order-last shrink-0 sm:order-first">
+          <AppNav />
+        </div>
         <PageLayout scroll={!reportList}>
           <Outlet />
         </PageLayout>
@@ -365,17 +392,16 @@ const navLayoutRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => navLayoutRoute,
   path: paths.home,
-  component: HomePage,
+  beforeLoad: ({ context }) => {
+    throw redirect({
+      to: context.membership == null ? paths.settings : paths.schedule,
+    });
+  },
 });
 
 const scheduleRoute = createRoute({
   getParentRoute: () => navLayoutRoute,
   path: paths.schedule,
-  beforeLoad: ({ context }) => {
-    if (context.membership == null) {
-      throw redirect({ to: paths.home });
-    }
-  },
   component: ScheduleRoute,
 });
 
@@ -391,17 +417,12 @@ const carScheduleRoute = createRoute({
 const reportsRoute = createRoute({
   getParentRoute: () => navLayoutRoute,
   path: paths.reports,
-  beforeLoad: ({ context }) => {
-    if (context.membership == null) {
-      throw redirect({ to: paths.home });
-    }
-  },
   component: ReportsPage,
 });
 
 function requireMembership(context: { membership: unknown }) {
   if (context.membership == null) {
-    throw redirect({ to: paths.home });
+    throw redirect({ to: paths.settings });
   }
 }
 
@@ -463,7 +484,7 @@ const carSettingsRoute = createRoute({
   path: paths.carSettings,
   beforeLoad: ({ context }) => {
     if (context.membership == null) {
-      throw redirect({ to: paths.home });
+      throw redirect({ to: paths.settings });
     }
     if (context.membership.role !== "owner") {
       throw redirect({ to: paths.settings });
