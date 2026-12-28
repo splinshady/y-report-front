@@ -20,6 +20,8 @@ function report(
     cashEnd: 0,
     fuel: 0,
     cashTips: null,
+    canEdit: true,
+    canEditCashTips: true,
     ...partial,
   };
 }

@@ -18,6 +18,8 @@ function report(partial: Pick<ShiftReport, "id" | "date" | "shift"> & Partial<Pi
     fuel: 0,
     cashTips: null,
     shiftTotal: 0,
+    canEdit: true,
+    canEditCashTips: true,
     driver: { name: "Анна", image: null },
     ...partial,
   };

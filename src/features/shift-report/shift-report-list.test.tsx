@@ -24,6 +24,8 @@ function report(partial: Pick<ShiftReport, "id" | "date" | "shift" | "wash" | "s
     cashEnd: 0,
     fuel: 0,
     cashTips: null,
+    canEdit: true,
+    canEditCashTips: true,
     ...partial,
   };
 }
@@ -45,6 +47,12 @@ function apiWith(reports: ShiftReport[]): ShiftReportApi {
       return null;
     },
     async create() {
+      throw new Error("unused");
+    },
+    async update() {
+      throw new Error("unused");
+    },
+    async remove() {
       throw new Error("unused");
     },
     async readPhoto() {

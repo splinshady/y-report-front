@@ -20,6 +20,8 @@ const savedReport = {
   fuel: 4,
   cashTips: 15,
   shiftTotal: 7,
+  canEdit: true,
+  canEditCashTips: true,
   driver: { name: "Анна", image: null },
 };
 
@@ -67,6 +69,12 @@ describe("shiftReportApi", () => {
       if (init?.method === "POST" && url === apiPaths.shiftReports) {
         return new Response(JSON.stringify(savedReport), { status: 201 });
       }
+      if (init?.method === "PUT" && url === apiPaths.shiftReportById("report-1")) {
+        return new Response(JSON.stringify({ ...savedReport, shiftTotal: 21 }), { status: 200 });
+      }
+      if (init?.method === "DELETE" && url === apiPaths.shiftReportById("report-1")) {
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
       if (url === apiPaths.shiftReportPhoto("report-1", 1)) {
         return new Response(png, { status: 200, headers: { "content-type": "image/png" } });
       }
@@ -81,6 +89,24 @@ describe("shiftReportApi", () => {
     expect(shiftReportSchema.parse(await shiftReportApi.read("car-1", "2026-11-25", "day"))).toEqual(savedReport);
     expect(await shiftReportApi.read("car-1", "2026-11-26", "night")).toBeNull();
     expect(await shiftReportApi.create(input)).toEqual(savedReport);
+    const updateInput = {
+      mileageStart: savedReport.mileageStart,
+      mileageEnd: savedReport.mileageEnd,
+      cashless: savedReport.cashless,
+      cash: savedReport.cash,
+      discount: savedReport.discount,
+      tip: savedReport.tip,
+      wash: savedReport.wash,
+      lineTime: savedReport.lineTime,
+      cashStart: savedReport.cashStart,
+      cashEnd: savedReport.cashEnd,
+      fuel: savedReport.fuel,
+      cashTips: savedReport.cashTips,
+      shiftTotal: 21,
+      photos: [{ slot: 1 }, { contentType: "image/png", data: "eeee" }],
+    };
+    expect(await shiftReportApi.update("report-1", updateInput)).toEqual({ ...savedReport, shiftTotal: 21 });
+    await shiftReportApi.remove("report-1");
     const photo = await shiftReportApi.readPhoto("report-1", 1);
     expect(photo).toBeInstanceOf(Blob);
 
@@ -96,7 +122,17 @@ describe("shiftReportApi", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(input),
     });
-    expect(fetchMock).toHaveBeenNthCalledWith(4, apiPaths.shiftReportPhoto("report-1", 1), {
+    expect(fetchMock).toHaveBeenNthCalledWith(4, apiPaths.shiftReportById("report-1"), {
+      method: "PUT",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(updateInput),
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(5, apiPaths.shiftReportById("report-1"), {
+      method: "DELETE",
+      credentials: "include",
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(6, apiPaths.shiftReportPhoto("report-1", 1), {
       credentials: "include",
     });
   });

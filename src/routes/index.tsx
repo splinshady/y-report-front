@@ -31,6 +31,7 @@ import { teamApi } from "../features/team/api";
 import { JoinRequestPanel } from "../features/team/join-request";
 import { DriversPage } from "../features/team/drivers-page";
 import { shiftReportApi } from "../features/shift-report/api";
+import { ShiftReportEditPage } from "../features/shift-report/shift-report-edit-page";
 import { ShiftReportList } from "../features/shift-report/shift-report-list";
 import { ShiftReportPage } from "../features/shift-report/shift-report-page";
 import { ShiftReportView } from "../features/shift-report/shift-report-view";
@@ -219,6 +220,24 @@ function ShiftReportViewRoute() {
   const { carId, reportId } = shiftReportViewRoute.useParams();
 
   return <ShiftReportView carId={carId} reportId={reportId} api={shiftReportApi} carsApi={carsApi} />;
+}
+
+function ShiftReportEditRoute() {
+  const { carId, reportId } = shiftReportEditRoute.useParams();
+  const router = useRouter();
+
+  return (
+    <ShiftReportEditPage
+      key={`${carId}-${reportId}`}
+      carId={carId}
+      reportId={reportId}
+      api={shiftReportApi}
+      carsApi={carsApi}
+      onSaved={(savedId) => {
+        void router.navigate({ to: paths.shiftReportView, params: { carId, reportId: savedId } });
+      }}
+    />
+  );
 }
 
 function CarSettingsRoute() {
@@ -413,6 +432,15 @@ const shiftReportViewRoute = createRoute({
   component: ShiftReportViewRoute,
 });
 
+const shiftReportEditRoute = createRoute({
+  getParentRoute: () => navLayoutRoute,
+  path: paths.shiftReportEdit,
+  beforeLoad: ({ context }) => {
+    requireMembership(context);
+  },
+  component: ShiftReportEditRoute,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => navLayoutRoute,
   path: paths.settings,
@@ -485,6 +513,7 @@ export const routeTree = rootRoute.addChildren([
     carReportsRoute,
     shiftReportCreateRoute,
     shiftReportViewRoute,
+    shiftReportEditRoute,
     settingsRoute,
     driversRoute,
     carSettingsRoute,

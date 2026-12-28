@@ -28,6 +28,8 @@ const report: ShiftReport = {
   fuel: 4,
   cashTips: 15,
   shiftTotal: 7,
+  canEdit: true,
+  canEditCashTips: true,
   driver: { name: "Анна", image: null },
 };
 
@@ -35,33 +37,53 @@ const carsApi: Pick<CarsApi, "list"> = {
   list: async () => [{ id: carId, plate, hasPhoto: false }],
 };
 
-const api: ShiftReportApi = {
-  async list() {
-    return [report];
-  },
-  async readById(reportId) {
-    return reportId === report.id ? report : null;
-  },
-  async read() {
-    return report;
-  },
-  async create() {
-    return report;
-  },
-  async readPhoto(_reportId, slot) {
-    if (slot > 4) {
-      return null;
-    }
-    return new Blob([Uint8Array.from([1, 2, 3])], { type: "image/png" });
-  },
-};
+function memoryApi(current: ShiftReport, reports: ShiftReport[] = [current]) {
+  const calls = { remove: 0 };
+  const api: ShiftReportApi = {
+    async list() {
+      return reports;
+    },
+    async readById(reportId) {
+      return reports.find((item) => item.id === reportId) ?? null;
+    },
+    async read() {
+      return current;
+    },
+    async create() {
+      return current;
+    },
+    async update() {
+      return current;
+    },
+    async remove(reportId) {
+      calls.remove += 1;
+      const index = reports.findIndex((item) => item.id === reportId);
+      if (index >= 0) {
+        reports.splice(index, 1);
+      }
+    },
+    async readPhoto(_reportId, slot) {
+      if (slot > 4) {
+        return null;
+      }
+      return new Blob([Uint8Array.from([1, 2, 3])], { type: "image/png" });
+    },
+  };
 
-function renderView() {
+  return { api, calls, reports };
+}
+
+function renderView(api: ShiftReportApi, current: ShiftReport = report) {
   const rootRoute = createRootRoute();
   const viewRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: paths.shiftReportView,
-    component: () => <ShiftReportView carId={carId} reportId={report.id} api={api} carsApi={carsApi} />,
+    component: () => <ShiftReportView carId={carId} reportId={current.id} api={api} carsApi={carsApi} />,
+  });
+  const editRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: paths.shiftReportEdit,
+    component: () => <p>{shiftReportMessages.edit}</p>,
   });
   const listRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -69,9 +91,9 @@ function renderView() {
     component: () => <p>{shiftReportMessages.titleForCar(plate)}</p>,
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([viewRoute, listRoute]),
+    routeTree: rootRoute.addChildren([viewRoute, editRoute, listRoute]),
     history: createMemoryHistory({
-      initialEntries: [paths.shiftReportView.replace("$carId", carId).replace("$reportId", report.id)],
+      initialEntries: [paths.shiftReportView.replace("$carId", carId).replace("$reportId", current.id)],
     }),
   });
 
@@ -93,7 +115,8 @@ describe("shift report view", () => {
     };
     URL.revokeObjectURL = () => undefined;
 
-    const view = renderView();
+    const memory = memoryApi(report);
+    const view = renderView(memory.api);
 
     expect(await screen.findByText(plate)).toBeTruthy();
     expect(screen.getByText(shiftReportMessages.dateLabel(new Date(2026, 10, 25)))).toBeTruthy();
@@ -122,5 +145,41 @@ describe("shift report view", () => {
 
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
+  });
+
+  it("показывает изменить и удалить только при canEdit", async () => {
+    const memory = memoryApi(report);
+    renderView(memory.api);
+    expect(await screen.findByRole("link", { name: shiftReportMessages.edit })).toBeTruthy();
+    expect(screen.getByRole("button", { name: shiftReportMessages.remove })).toBeTruthy();
+    cleanup();
+
+    const foreign = { ...report, canEdit: false, canEditCashTips: false, cashTips: null };
+    renderView(memoryApi(foreign).api, foreign);
+    expect(await screen.findByText(plate)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: shiftReportMessages.edit })).toBeNull();
+    expect(screen.queryByRole("button", { name: shiftReportMessages.remove })).toBeNull();
+  });
+
+  it("отмена удаления оставляет отчёт, подтверждение убирает его из списка", async () => {
+    const stored = [{ ...report }];
+    const memory = memoryApi(stored[0] as ShiftReport, stored);
+    const view = renderView(memory.api);
+    expect(await screen.findByRole("button", { name: shiftReportMessages.remove })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.remove }));
+    expect(screen.getByText(shiftReportMessages.removeConfirm)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.cancel }));
+    expect(screen.queryByText(shiftReportMessages.removeConfirm)).toBeNull();
+    expect(memory.calls.remove).toBe(0);
+    expect(screen.getByText(shiftReportMessages.shiftTotal)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.remove }));
+    fireEvent.click(screen.getByRole("button", { name: shiftReportMessages.removeConfirmAction }));
+    await view.router.load();
+    expect(memory.calls.remove).toBe(1);
+    expect(view.router.state.location.pathname).toBe(paths.carReports.replace("$carId", carId));
+    expect(await screen.findByText(shiftReportMessages.titleForCar(plate))).toBeTruthy();
+    expect(memory.reports).toHaveLength(0);
   });
 });
