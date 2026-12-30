@@ -662,7 +662,7 @@ export function ShiftReportPage({
         </PageTitle>
       </div>
       <div className="grid gap-3">
-        <div className="grid gap-1.5">
+        <div className="grid min-w-0 max-w-full gap-1.5">
           <FieldLabel htmlFor={fieldId("date")}>{shiftReportMessages.dateLabel(visibleDate ?? today)}</FieldLabel>
           <Input
             id={fieldId("date")}
@@ -678,7 +678,10 @@ export function ShiftReportPage({
               setFormError(null);
               publishClientErrors(nextDate, numbers, photoFiles, shownTotal, shownCashEnd);
             }}
-            className={cn("bg-background", controlClass(Boolean(shownErrors.date) || shiftRejected))}
+            className={cn(
+              "block w-full min-w-0 max-w-full bg-background [&::-webkit-date-and-time-value]:min-w-0 [&::-webkit-datetime-edit]:min-w-0",
+              controlClass(Boolean(shownErrors.date) || shiftRejected),
+            )}
           />
           <FieldErrorLine id="shift-report-date-error" code={shownErrors.date ?? null} />
         </div>

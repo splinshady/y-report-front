@@ -238,7 +238,14 @@ describe("shift report page", () => {
     expect(numberField(shiftReportMessages.mileageStart).parentElement?.querySelector("[data-field-error]")?.className).toContain(
       "min-h-5",
     );
-    expect((document.querySelector('input[type="date"]') as HTMLInputElement).type).toBe("date");
+    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(dateInput.type).toBe("date");
+    expect(dateInput.className).toContain("max-w-full");
+    expect(dateInput.className).toContain("min-w-0");
+    expect(dateInput.className).toContain("w-full");
+    expect(dateInput.parentElement?.className).toContain("max-w-full");
+    expect(dateInput.parentElement?.className).toContain("min-w-0");
+    expect(screen.getByText(shiftReportMessages.dateLabel(today))).toBeTruthy();
   });
 
   it("пустое поле не создаёт отчёт", async () => {

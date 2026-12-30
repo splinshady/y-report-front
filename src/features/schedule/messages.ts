@@ -45,6 +45,7 @@ export const scheduleMessages = {
   pendingTab: "Неутверждённые",
   approvedTab: "Утверждённые",
   createRequest: "Создать запрос на расписание",
+  createRequestShort: "Создать запрос",
   confirm: "Подтвердить",
   reject: "Отклонить",
   remove: "Удалить",

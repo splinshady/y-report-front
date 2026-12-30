@@ -792,8 +792,8 @@ export function SchedulePage({
             ref={bandRef}
             className="flex w-full min-w-0 flex-col gap-3 rounded-2xl border border-border bg-muted p-2 sm:p-3"
           >
-            <div className="flex w-full min-w-0 flex-row flex-nowrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-2 py-2 shadow-sm sm:px-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex w-full min-w-0 max-w-full flex-row flex-nowrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-2 py-2 shadow-sm sm:px-3">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <ShiftSwitch
                   value={shift}
                   onChange={setShift}
@@ -824,11 +824,13 @@ export function SchedulePage({
               </div>
               <button
                 type="button"
-                className={`${actionClassName()} shrink-0`}
+                aria-label={scheduleMessages.createRequest}
+                className={`${actionClassName()} min-w-0 max-w-full shrink sm:shrink-0`}
                 disabled={!hasDraft || saving}
                 onClick={() => void submitRequest()}
               >
-                {scheduleMessages.createRequest}
+                <span className="sm:hidden">{scheduleMessages.createRequestShort}</span>
+                <span className="hidden sm:inline">{scheduleMessages.createRequest}</span>
               </button>
             </div>
             <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:flex-row sm:flex-nowrap">

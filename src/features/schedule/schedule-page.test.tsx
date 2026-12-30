@@ -492,7 +492,11 @@ describe("SchedulePage", () => {
     expect(screen.queryByRole("button", { name: scheduleMessages.confirm })).toBeNull();
     expect(create.className).toContain("min-h-touch");
     expect(create.className).toContain("bg-primary");
+    expect(create.className).toContain("max-w-full");
     expect(create.className).not.toContain("bg-link");
+    expect(create.getAttribute("aria-label")).toBe(scheduleMessages.createRequest);
+    expect(create.querySelector(".sm\\:hidden")?.textContent).toBe(scheduleMessages.createRequestShort);
+    expect(create.querySelector(".hidden.sm\\:inline")?.textContent).toBe(scheduleMessages.createRequest);
 
     fireEvent.click(dayButton(today));
     selectShift("night");
@@ -528,6 +532,8 @@ describe("SchedulePage", () => {
     expect(band?.contains(screen.getByRole("combobox", { name: scheduleMessages.people }))).toBe(true);
     expect(band?.contains(create)).toBe(true);
     expect(modeButton(scheduleMessages.period).closest(".flex-nowrap")?.contains(create)).toBe(true);
+    expect(modeButton(scheduleMessages.period).closest(".flex-nowrap")?.className).toContain("max-w-full");
+    expect(modeButton(scheduleMessages.period).closest(".flex-nowrap")?.className).toContain("min-w-0");
     expect(workspace?.querySelector("[class*='sticky']")).toBeNull();
     expect(workspace?.querySelector("[class*='overflow-y']")).toBeNull();
     expect(workspace?.querySelectorAll("[data-slot=calendar]")).toHaveLength(2);
