@@ -62,10 +62,26 @@ function createMemoryApi(initial: ScheduleRequest[] = []): ScheduleApi {
         createdBy: { id: "creator", name: creatorName },
         approvedBy: null,
         rejectedBy: null,
+        hasReport: false,
         days,
       };
       requests = [...requests, request];
       return structuredClone(request);
+    },
+    update: async (requestId: string, days) => {
+      const request = requests.find((item) => item.id === requestId);
+      if (!request || request.hasReport || (request.status !== "requested" && request.status !== "approved")) {
+        throw new Error("none");
+      }
+
+      const updated: ScheduleRequest = {
+        ...request,
+        status: "requested",
+        approvedBy: null,
+        days,
+      };
+      requests = requests.map((item) => (item.id === requestId ? updated : item));
+      return structuredClone(updated);
     },
     approve: async (requestId: string) => {
       const request = requests.find((item) => item.id === requestId);
@@ -91,13 +107,18 @@ function createMemoryApi(initial: ScheduleRequest[] = []): ScheduleApi {
         ...request,
         status: "rejected",
         rejectedBy: { id: "approver", name: approverName },
+        hasReport: false,
       };
       requests = requests.map((item) => (item.id === requestId ? updated : item));
       return structuredClone(updated);
     },
     remove: async (requestId: string) => {
-      if (!requests.some((item) => item.id === requestId)) {
+      const request = requests.find((item) => item.id === requestId);
+      if (!request) {
         throw new Error("missing");
+      }
+      if (request.hasReport) {
+        throw new Error("conflict");
       }
 
       requests = requests.filter((item) => item.id !== requestId);
@@ -138,9 +159,17 @@ async function renderSchedule(
   canApprove = true,
   carsApi: CarsApi = createMemoryCars(),
   carId = defaultCarId,
+  currentUserId = "creator",
 ) {
   const page = (
-    <SchedulePage today={today} api={api} carsApi={carsApi} canApprove={canApprove} carId={carId} />
+    <SchedulePage
+      today={today}
+      api={api}
+      carsApi={carsApi}
+      canApprove={canApprove}
+      currentUserId={currentUserId}
+      carId={carId}
+    />
   );
   const host = renderInRouter(page);
   const view = render(<RouterProvider router={host.router} />);
@@ -723,6 +752,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "creator", name: creatorName },
           approvedBy: { id: "approver", name: approverName },
           rejectedBy: null,
+          hasReport: false,
           days: [{ date: "2026-11-25", shift: "day" }],
         },
       ]),
@@ -749,6 +779,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "creator", name: creatorName },
           approvedBy: null,
           rejectedBy: null,
+          hasReport: false,
           days: [{ date: "2026-11-25", shift: "day" }],
         },
       ]),
@@ -770,6 +801,12 @@ describe("SchedulePage", () => {
     expect(screen.queryByRole("button", { name: scheduleMessages.confirm })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: scheduleMessages.remove }));
+    expect(screen.getByRole("alertdialog", { name: scheduleMessages.deleteConfirm })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: scheduleMessages.deleteConfirm })).getByRole("button", {
+        name: scheduleMessages.confirm,
+      }),
+    );
     await settle();
     expect(screen.queryByRole("listitem")).toBeNull();
   });
@@ -787,6 +824,7 @@ describe("SchedulePage", () => {
       api,
       carsApi,
       canApprove: true,
+      currentUserId: "creator",
     };
     const { rerender } = await renderSchedule(api, true, carsApi, "car-1");
 
@@ -827,6 +865,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "creator", name: creatorName },
           approvedBy: null,
           rejectedBy: null,
+          hasReport: false,
           days: [{ date: "2026-11-25", shift: "day" }],
         },
       ]),
@@ -1029,6 +1068,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "anna", name: creatorName },
           approvedBy: { id: "approver", name: approverName },
           rejectedBy: null,
+          hasReport: false,
           days: [{ date: "2026-11-25", shift: "day" }],
         },
         {
@@ -1039,6 +1079,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "boris", name: approverName },
           approvedBy: null,
           rejectedBy: null,
+          hasReport: false,
           days: [{ date: "2026-11-26", shift: "day" }],
         },
       ]),
@@ -1073,6 +1114,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "creator", name: creatorName },
           approvedBy: null,
           rejectedBy: null,
+          hasReport: false,
           days: [{ date: "2026-11-25", shift: "day" }],
         },
         {
@@ -1083,6 +1125,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "creator", name: creatorName },
           approvedBy: { id: "approver", name: approverName },
           rejectedBy: null,
+          hasReport: false,
           days: [{ date: "2026-11-26", shift: "day" }],
         },
         {
@@ -1093,6 +1136,7 @@ describe("SchedulePage", () => {
           createdBy: { id: "creator", name: creatorName },
           approvedBy: null,
           rejectedBy: { id: "approver", name: approverName },
+          hasReport: false,
           days: [{ date: "2026-11-27", shift: "day" }],
         },
       ]),
@@ -1107,5 +1151,110 @@ describe("SchedulePage", () => {
     expect(screen.queryByText(scheduleMessages.requestLine(today, "day"))).toBeNull();
     expect(screen.queryByText(scheduleMessages.requestLine(rejectedDay, "day"))).toBeNull();
     expect(screen.getByText(scheduleMessages.requestLine(new Date(2026, 10, 26), "day"))).toBeTruthy();
+  });
+
+  it("удаление открывает алерт, отмена заявку не трогает", async () => {
+    await renderSchedule(
+      createMemoryApi([
+        {
+          id: "saved",
+          taxiParkId: "default",
+          carId: defaultCarId,
+          status: "requested",
+          createdBy: { id: "creator", name: creatorName },
+          approvedBy: null,
+          rejectedBy: null,
+          hasReport: false,
+          days: [{ date: "2026-11-25", shift: "day" }],
+        },
+      ]),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: scheduleMessages.remove }));
+    const dialog = screen.getByRole("alertdialog", { name: scheduleMessages.deleteConfirm });
+    fireEvent.click(within(dialog).getByRole("button", { name: scheduleMessages.cancel }));
+    await settle();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByText(scheduleMessages.requestLine(today, "day"))).toBeTruthy();
+  });
+
+  it("автор меняет дни заявки после подтверждения и черновик новой заявки остаётся", async () => {
+    const nextDay = new Date(2026, 10, 26);
+    await renderSchedule(
+      createMemoryApi([
+        {
+          id: "saved",
+          taxiParkId: "default",
+          carId: defaultCarId,
+          status: "approved",
+          createdBy: { id: "creator", name: creatorName },
+          approvedBy: { id: "approver", name: approverName },
+          rejectedBy: null,
+          hasReport: false,
+          days: [{ date: "2026-11-25", shift: "day" }],
+        },
+      ]),
+      false,
+    );
+
+    fireEvent.click(dayButton(nextDay));
+    expect(dayButton(nextDay).className).toContain("bg-tile-blue");
+
+    fireEvent.click(screen.getByRole("tab", { name: scheduleMessages.approvedTab }));
+    fireEvent.click(screen.getByRole("button", { name: scheduleMessages.edit }));
+    expect(dayButton(today).className).toContain("bg-tile-blue");
+    fireEvent.click(dayButton(today));
+    fireEvent.click(dayButton(nextDay));
+    fireEvent.click(screen.getByRole("button", { name: scheduleMessages.save }));
+    const saveDialog = screen.getByRole("alertdialog", { name: scheduleMessages.saveConfirm });
+    fireEvent.click(within(saveDialog).getByRole("button", { name: scheduleMessages.cancel }));
+    expect(screen.getByRole("button", { name: scheduleMessages.save })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: scheduleMessages.save }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: scheduleMessages.saveConfirm })).getByRole("button", {
+        name: scheduleMessages.confirm,
+      }),
+    );
+    await settle();
+    fireEvent.click(screen.getByRole("tab", { name: scheduleMessages.pendingTab }));
+    expect(screen.getByText(scheduleMessages.requestLine(nextDay, "day"))).toBeTruthy();
+    expect(dayButton(nextDay).className).toContain("bg-tile-sage");
+    expect((screen.getByRole("button", { name: scheduleMessages.createRequest }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("чужой работник не видит изменение, при отчёте подтвердить нельзя", async () => {
+    await renderSchedule(
+      createMemoryApi([
+        {
+          id: "saved",
+          taxiParkId: "default",
+          carId: defaultCarId,
+          status: "approved",
+          createdBy: { id: "creator", name: creatorName },
+          approvedBy: { id: "approver", name: approverName },
+          rejectedBy: null,
+          hasReport: true,
+          days: [{ date: "2026-11-25", shift: "day" }],
+        },
+      ]),
+      false,
+      createMemoryCars(),
+      defaultCarId,
+      "other",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: scheduleMessages.approvedTab }));
+    expect(screen.queryByRole("button", { name: scheduleMessages.edit })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: scheduleMessages.remove }));
+    const blocked = screen.getByRole("alertdialog", { name: scheduleMessages.deleteConfirm });
+    expect(within(blocked).getByText(scheduleMessages.reportBlocksChange)).toBeTruthy();
+    expect((within(blocked).getByRole("button", { name: scheduleMessages.confirm }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.click(within(blocked).getByRole("button", { name: scheduleMessages.cancel }));
+    expect(screen.getByRole("button", { name: scheduleMessages.reject })).toBeTruthy();
   });
 });

@@ -110,6 +110,7 @@ function ScheduleRoute() {
 function CarScheduleRoute() {
   const { carId } = carScheduleRoute.useParams();
   const { membership } = carScheduleRoute.useRouteContext();
+  const { data } = authClient.useSession();
   const owner = membership?.role === "owner";
 
   return (
@@ -118,6 +119,7 @@ function CarScheduleRoute() {
       api={scheduleApi}
       carsApi={carsApi}
       canApprove={owner}
+      currentUserId={data?.user.id ?? ""}
       carId={carId}
     />
   );

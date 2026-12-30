@@ -3,7 +3,9 @@ import { CarFrontIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type DayButtonProps, type DayProps, type Modifiers } from "react-day-picker";
 import { Calendar } from "../../components/ui/calendar";
+import { ConfirmAlert } from "../../components/ui/confirm-alert";
 import { PageTitle } from "../../components/ui/type";
+import { alertMessages } from "../../messages/alert";
 import { type CarsApi } from "../cars/api";
 import { ShiftSwitch } from "../../components/shift-switch";
 import { filledControlClassName, quietControlClassName } from "../../lib/interactive";
@@ -411,6 +413,38 @@ function requestDays(group: DraftGroup) {
     .map(([date, groupShift]) => ({ date, shift: groupShift }));
 }
 
+function daysFromRequest(request: ScheduleRequest): Record<string, Shift> {
+  const days: Record<string, Shift> = {};
+  for (const day of request.days) {
+    days[day.date] = day.shift;
+  }
+  return days;
+}
+
+function canEditRequest(request: ScheduleRequest, canApprove: boolean, currentUserId: string): boolean {
+  if (request.status === "rejected") {
+    return false;
+  }
+
+  return canApprove || request.createdBy.id === currentUserId;
+}
+
+function requestsWithout(requests: readonly ScheduleRequest[], requestId: string | null) {
+  if (!requestId) {
+    return requests;
+  }
+
+  return requests.filter((request) => request.id !== requestId);
+}
+
+function mergeAssignments(left: ScheduleAssignments, right: ScheduleAssignments): ScheduleAssignments {
+  const next: Record<string, Assignment> = { ...left };
+  for (const [key, assignment] of Object.entries(right)) {
+    next[key] = { ...next[key], ...assignment };
+  }
+  return next;
+}
+
 const monthMinWidth = 7 * 44;
 const overviewWidth = 7 * 40 + 16;
 const bandGap = 16;
@@ -430,12 +464,14 @@ export function SchedulePage({
   api,
   carsApi,
   canApprove,
+  currentUserId,
   carId,
 }: {
   today: Date;
   api: ScheduleApi;
   carsApi: CarsApi;
   canApprove: boolean;
+  currentUserId: string;
   carId: string;
 }) {
   const months = openMonths(today);
@@ -454,10 +490,21 @@ export function SchedulePage({
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [person, setPerson] = useState("");
   const [requestTab, setRequestTab] = useState<"pending" | "approved">("pending");
+  const [editingRequestId, setEditingRequestId] = useState<string | null>(null);
+  const [editingDays, setEditingDays] = useState<Record<string, Shift>>({});
+  const [confirm, setConfirm] = useState<
+    | { kind: "delete"; requestId: string }
+    | { kind: "save"; requestId: string }
+    | null
+  >(null);
   const loadId = useRef(0);
   const requestItems = useRef<Record<string, HTMLLIElement | null>>({});
   const drafts = assignmentsFromGroups(groups);
-  const assignments = visibleAssignments(serverRequests, drafts);
+  const editingDrafts = assignmentsFromGroups(
+    editingRequestId ? [{ id: editingRequestId, days: editingDays }] : [],
+  );
+  const paintedRequests = requestsWithout(serverRequests, editingRequestId);
+  const assignments = visibleAssignments(paintedRequests, mergeAssignments(drafts, editingDrafts));
   const people = useMemo(() => {
     const names = new Set<string>();
     for (const request of serverRequests) {
@@ -471,11 +518,13 @@ export function SchedulePage({
   const periods = useMemo(
     () =>
       periodsForShift(
-        person ? [] : groups,
-        person ? serverRequests.filter((request) => request.createdBy.name === person) : serverRequests,
+        person ? [] : editingRequestId ? [...groups, { id: editingRequestId, days: editingDays }] : groups,
+        person
+          ? paintedRequests.filter((request) => request.createdBy.name === person)
+          : paintedRequests,
         shift,
       ),
-    [groups, person, serverRequests, shift],
+    [editingDays, editingRequestId, groups, paintedRequests, person, shift],
   );
   const periodValue = useMemo((): PeriodHighlight => periods, [periods]);
   const hasDraft = Object.keys(drafts).length > 0;
@@ -553,6 +602,9 @@ export function SchedulePage({
     setRangeStartKey(null);
     setPeriod(false);
     setSelectedRequestId(null);
+    setEditingRequestId(null);
+    setEditingDays({});
+    setConfirm(null);
 
     if (!selectedCarId) {
       return;
@@ -600,8 +652,8 @@ export function SchedulePage({
 
     const key = dateKey(date);
     const existing = assignments[key]?.[shift];
-    const requestId = requestIdAt(serverRequests, key, shift);
-    setSelectedRequestId(requestId ?? null);
+    const requestId = requestIdAt(paintedRequests, key, shift);
+    setSelectedRequestId(requestId ?? editingRequestId);
     if (existing && existing.status !== "draft") {
       return;
     }
@@ -617,7 +669,7 @@ export function SchedulePage({
         date,
         shift,
         today,
-        visibleAssignments(serverRequests, assignmentsFromGroups(groups)),
+        visibleAssignments(paintedRequests, mergeAssignments(assignmentsFromGroups(groups), editingDrafts)),
       );
       const days: Record<string, Shift> = {};
       for (const rangeDate of orderedDates(dateFromKey(rangeStartKey), date)) {
@@ -632,23 +684,40 @@ export function SchedulePage({
       }
 
       if (Object.keys(days).length > 0) {
-        setGroups((current) => {
-          const kept = current
-            .map((group) => {
-              const nextDays = { ...group.days };
-              for (const [dayKey, dayShift] of Object.entries(days)) {
-                if (nextDays[dayKey] === dayShift) {
-                  delete nextDays[dayKey];
+        if (editingRequestId) {
+          setEditingDays((current) => ({ ...current, ...days }));
+        } else {
+          setGroups((current) => {
+            const kept = current
+              .map((group) => {
+                const nextDays = { ...group.days };
+                for (const [dayKey, dayShift] of Object.entries(days)) {
+                  if (nextDays[dayKey] === dayShift) {
+                    delete nextDays[dayKey];
+                  }
                 }
-              }
-              return { ...group, days: nextDays };
-            })
-            .filter((group) => Object.keys(group.days).length > 0);
-          return [...kept, { id: crypto.randomUUID(), days }];
-        });
+                return { ...group, days: nextDays };
+              })
+              .filter((group) => Object.keys(group.days).length > 0);
+            return [...kept, { id: crypto.randomUUID(), days }];
+          });
+        }
       }
       setRangeStartKey(null);
       setPeriod(false);
+      return;
+    }
+
+    if (editingRequestId) {
+      setEditingDays((current) => {
+        if (current[key] === shift) {
+          const nextDays = { ...current };
+          delete nextDays[key];
+          return nextDays;
+        }
+
+        return { ...current, [key]: shift };
+      });
       return;
     }
 
@@ -689,10 +758,30 @@ export function SchedulePage({
     }
   }
 
+  function startEdit(request: ScheduleRequest) {
+    if (request.hasReport) {
+      setConfirm({ kind: "save", requestId: request.id });
+      return;
+    }
+
+    setEditingRequestId(request.id);
+    setEditingDays(daysFromRequest(request));
+    setSelectedRequestId(request.id);
+    setRangeStartKey(null);
+    setPeriod(false);
+  }
+
+  function cancelEdit() {
+    setEditingRequestId(null);
+    setEditingDays({});
+    setRangeStartKey(null);
+    setPeriod(false);
+  }
+
   async function submitRequest() {
     const carId = selectedCarId;
     const pending = groups.filter((group) => Object.keys(group.days).length > 0);
-    if (!carId || pending.length === 0 || saving) {
+    if (!carId || pending.length === 0 || saving || editingRequestId) {
       return;
     }
 
@@ -728,6 +817,51 @@ export function SchedulePage({
     }
   }
 
+  async function saveEdit() {
+    if (!editingRequestId || saving) {
+      return;
+    }
+
+    const days = Object.entries(editingDays)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([date, dayShift]) => ({ date, shift: dayShift }));
+    if (days.length === 0) {
+      return;
+    }
+
+    const id = loadId.current + 1;
+    loadId.current = id;
+    setSaving(true);
+    try {
+      const updated = await api.update(editingRequestId, days);
+      if (loadId.current === id) {
+        setServerRequests((current) => current.map((request) => (request.id === updated.id ? updated : request)));
+        setGroups((current) =>
+          current
+            .map((group) => {
+              const nextDays = { ...group.days };
+              for (const day of updated.days) {
+                if (nextDays[day.date] === day.shift) {
+                  delete nextDays[day.date];
+                }
+              }
+              return { ...group, days: nextDays };
+            })
+            .filter((group) => Object.keys(group.days).length > 0),
+        );
+        setEditingRequestId(null);
+        setEditingDays({});
+        setRequestTab("pending");
+      }
+    } catch {
+      await reloadRequests(id);
+    } finally {
+      if (loadId.current === id) {
+        setSaving(false);
+      }
+    }
+  }
+
   async function changeRequest(requestId: string, action: "approve" | "reject" | "remove") {
     if (saving) {
       return;
@@ -741,6 +875,10 @@ export function SchedulePage({
         await api.remove(requestId);
         if (loadId.current === id) {
           setServerRequests((current) => current.filter((request) => request.id !== requestId));
+          if (editingRequestId === requestId) {
+            setEditingRequestId(null);
+            setEditingDays({});
+          }
         }
         return;
       }
@@ -748,6 +886,10 @@ export function SchedulePage({
       const updated = action === "approve" ? await api.approve(requestId) : await api.reject(requestId);
       if (loadId.current === id) {
         setServerRequests((current) => current.map((request) => (request.id === updated.id ? updated : request)));
+        if (action === "reject" && editingRequestId === requestId) {
+          setEditingRequestId(null);
+          setEditingDays({});
+        }
       }
     } catch {
       await reloadRequests(id);
@@ -822,16 +964,37 @@ export function SchedulePage({
                   </select>
                 </label>
               </div>
-              <button
-                type="button"
-                aria-label={scheduleMessages.createRequest}
-                className={`${actionClassName()} min-w-0 max-w-full shrink sm:shrink-0`}
-                disabled={!hasDraft || saving}
-                onClick={() => void submitRequest()}
-              >
-                <span className="sm:hidden">{scheduleMessages.createRequestShort}</span>
-                <span className="hidden sm:inline">{scheduleMessages.createRequest}</span>
-              </button>
+              {editingRequestId ? (
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={quietActionClassName()}
+                    disabled={saving}
+                    onClick={cancelEdit}
+                  >
+                    {scheduleMessages.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    className={actionClassName()}
+                    disabled={saving || Object.keys(editingDays).length === 0}
+                    onClick={() => setConfirm({ kind: "save", requestId: editingRequestId })}
+                  >
+                    {scheduleMessages.save}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={scheduleMessages.createRequest}
+                  className={`${actionClassName()} min-w-0 max-w-full shrink sm:shrink-0`}
+                  disabled={!hasDraft || saving}
+                  onClick={() => void submitRequest()}
+                >
+                  <span className="sm:hidden">{scheduleMessages.createRequestShort}</span>
+                  <span className="hidden sm:inline">{scheduleMessages.createRequest}</span>
+                </button>
+              )}
             </div>
             <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:flex-row sm:flex-nowrap">
             <div className="flex w-full min-w-0 flex-1 flex-col">
@@ -1033,7 +1196,7 @@ export function SchedulePage({
                   <button
                     type="button"
                     className={actionClassName()}
-                    disabled={saving || request.status !== "requested"}
+                    disabled={saving || request.status !== "requested" || editingRequestId != null}
                     onClick={() => void changeRequest(request.id, "approve")}
                   >
                     {scheduleMessages.confirm}
@@ -1042,16 +1205,26 @@ export function SchedulePage({
                 <button
                   type="button"
                   className={quietActionClassName()}
-                  disabled={saving || request.status === "rejected"}
+                  disabled={saving || request.status === "rejected" || editingRequestId === request.id}
                   onClick={() => void changeRequest(request.id, "reject")}
                 >
                   {scheduleMessages.reject}
                 </button>
+                {canEditRequest(request, canApprove, currentUserId) ? (
+                  <button
+                    type="button"
+                    className={quietActionClassName()}
+                    disabled={saving || editingRequestId != null}
+                    onClick={() => startEdit(request)}
+                  >
+                    {scheduleMessages.edit}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className={quietActionClassName()}
                   disabled={saving}
-                  onClick={() => void changeRequest(request.id, "remove")}
+                  onClick={() => setConfirm({ kind: "delete", requestId: request.id })}
                 >
                   {scheduleMessages.remove}
                 </button>
@@ -1062,6 +1235,39 @@ export function SchedulePage({
         </ul>
         </div>
       </div>
+      {confirm ? (
+        <ConfirmAlert
+          open
+          title={confirm.kind === "delete" ? scheduleMessages.deleteConfirm : scheduleMessages.saveConfirm}
+          description={
+            serverRequests.find((request) => request.id === confirm.requestId)?.hasReport
+              ? scheduleMessages.reportBlocksChange
+              : confirm.kind === "delete"
+                ? scheduleMessages.deleteConfirm
+                : scheduleMessages.saveConfirm
+          }
+          cancelLabel={alertMessages.cancel}
+          confirmLabel={scheduleMessages.confirm}
+          confirmDisabled={
+            saving || serverRequests.find((request) => request.id === confirm.requestId)?.hasReport === true
+          }
+          confirmVariant={confirm.kind === "delete" ? "destructive" : "default"}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            const current = confirm;
+            const request = serverRequests.find((item) => item.id === current.requestId);
+            if (!request || request.hasReport) {
+              return;
+            }
+            setConfirm(null);
+            if (current.kind === "delete") {
+              void changeRequest(current.requestId, "remove");
+              return;
+            }
+            void saveEdit();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

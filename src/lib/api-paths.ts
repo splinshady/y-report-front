@@ -22,6 +22,8 @@ export const apiPaths = {
     `/api/schedule/requests/${encodeURIComponent(requestId)}/reject`,
   scheduleRequestDelete: (requestId: string) =>
     `/api/schedule/requests/${encodeURIComponent(requestId)}`,
+  scheduleRequestUpdate: (requestId: string) =>
+    `/api/schedule/requests/${encodeURIComponent(requestId)}`,
   shiftReports: shiftReportsPath,
   shiftReportsForCar: (carId: string) =>
     `${shiftReportsPath}?carId=${encodeURIComponent(carId)}`,

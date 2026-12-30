@@ -21,8 +21,26 @@ describe("scheduleApi", () => {
             approvedBy: null,
             rejectedBy: null,
             days: [{ date: "2026-11-25", shift: "day" }],
+            hasReport: false,
           }),
           { status: 201 },
+        );
+      }
+
+      if (init?.method === "PATCH" && url === apiPaths.scheduleRequestUpdate("request-1")) {
+        return new Response(
+          JSON.stringify({
+            id: "request-1",
+            taxiParkId: "default",
+            carId: "car-1",
+            status: "requested",
+            createdBy: { id: "user-1", name: "Анна" },
+            approvedBy: null,
+            rejectedBy: null,
+            days: [{ date: "2026-11-26", shift: "night" }],
+            hasReport: false,
+          }),
+          { status: 200 },
         );
       }
 
@@ -37,6 +55,7 @@ describe("scheduleApi", () => {
             approvedBy: { id: "user-2", name: "Борис" },
             rejectedBy: null,
             days: [{ date: "2026-11-25", shift: "day" }],
+            hasReport: false,
           }),
           { status: 200 },
         );
@@ -52,6 +71,8 @@ describe("scheduleApi", () => {
     expect(created.carId).toBe("car-1");
     const approved = await scheduleApi.approve("request-1");
     expect(approved.approvedBy?.name).toBe("Борис");
+    const updated = await scheduleApi.update("request-1", [{ date: "2026-11-26", shift: "night" }]);
+    expect(updated.days).toEqual([{ date: "2026-11-26", shift: "night" }]);
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, apiPaths.scheduleRequestsForCar("car-1"), {
       credentials: "include",
@@ -65,6 +86,12 @@ describe("scheduleApi", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(3, apiPaths.scheduleRequestApprove("request-1"), {
       method: "POST",
       credentials: "include",
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(4, apiPaths.scheduleRequestUpdate("request-1"), {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ days: [{ date: "2026-11-26", shift: "night" }] }),
     });
   });
 });

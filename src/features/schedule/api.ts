@@ -22,6 +22,7 @@ export const scheduleRequestSchema = z.object({
   approvedBy: scheduleActorSchema.nullable(),
   rejectedBy: scheduleActorSchema.nullable(),
   days: z.array(scheduleDaySchema),
+  hasReport: z.boolean(),
 });
 
 export const scheduleRequestsResponseSchema = z.object({
@@ -33,6 +34,7 @@ export type ScheduleRequest = z.infer<typeof scheduleRequestSchema>;
 export type ScheduleApi = {
   load: (carId: string) => Promise<ScheduleRequest[]>;
   create: (carId: string, days: ScheduleRequest["days"]) => Promise<ScheduleRequest>;
+  update: (requestId: string, days: ScheduleRequest["days"]) => Promise<ScheduleRequest>;
   approve: (requestId: string) => Promise<ScheduleRequest>;
   reject: (requestId: string) => Promise<ScheduleRequest>;
   remove: (requestId: string) => Promise<void>;
@@ -58,6 +60,15 @@ export const scheduleApi: ScheduleApi = {
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ carId, days }),
+    });
+    return scheduleRequestSchema.parse(await readJson(response));
+  },
+  async update(requestId, days) {
+    const response = await fetch(apiPaths.scheduleRequestUpdate(requestId), {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ days }),
     });
     return scheduleRequestSchema.parse(await readJson(response));
   },
